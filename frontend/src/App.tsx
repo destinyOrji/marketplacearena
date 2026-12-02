@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import AppLoader from './components/AppLoader';
 import HomePage from './pages/HomePage';
 import AboutPage from './pages/AboutPage';
 import ServicesPage from './pages/services-page';
@@ -98,7 +99,7 @@ function App() {
           theme="light"
           style={{ zIndex: 9999 }}
         />
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<AppLoader />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
