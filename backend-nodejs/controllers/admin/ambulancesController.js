@@ -354,10 +354,11 @@ exports.getPatientPaymentStats = async (req, res) => {
         const patientMap = {};
         paidApts.forEach(apt => {
             const clientId = apt.client?._id?.toString() || 'unknown';
-            const name = apt.client?.user ? `${apt.client.user.firstName} ${apt.client.user.lastName}` : 'Patient';
+            const userId   = apt.client?.user?._id?.toString() || clientId;
+            const name  = apt.client?.user ? `${apt.client.user.firstName} ${apt.client.user.lastName}` : 'Patient';
             const email = apt.client?.user?.email || '';
             if (!patientMap[clientId]) {
-                patientMap[clientId] = { id: clientId, name, email, totalPaid: 0, appointments: 0 };
+                patientMap[clientId] = { id: userId, clientId, name, email, totalPaid: 0, appointments: 0 };
             }
             patientMap[clientId].totalPaid += apt.consultationFee || 0;
             patientMap[clientId].appointments += 1;

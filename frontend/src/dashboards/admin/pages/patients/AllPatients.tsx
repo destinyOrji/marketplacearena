@@ -14,6 +14,7 @@ const AllPatients: React.FC = () => {
   const navigate = useNavigate();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | ''>('');
   const [pagination, setPagination] = useState({
@@ -34,6 +35,7 @@ const AllPatients: React.FC = () => {
   const fetchPatients = async () => {
     try {
       setLoading(true);
+      setError('');
       const response = await patientService.getPatients({
         page: pagination.currentPage,
         page_size: pagination.pageSize,
@@ -50,6 +52,7 @@ const AllPatients: React.FC = () => {
       });
     } catch (error) {
       console.error('Failed to fetch patients:', error);
+      setError('Failed to load patients. Please refresh.');
     } finally {
       setLoading(false);
     }
@@ -166,8 +169,12 @@ const AllPatients: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-gray-900">All Patients</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">All Patients</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{pagination.totalItems} total registered patients</p>
+        </div>
       </div>
+      {error && <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
 
       {/* Filters */}
       <div className="bg-white p-4 rounded-lg shadow">
@@ -218,8 +225,8 @@ const AllPatients: React.FC = () => {
           <p className="text-gray-700">
             Are you sure you want to delete patient{' '}
             <strong>
-              {deleteModal.patient?.first_name}{' '}
-              {deleteModal.patient?.last_name}
+              {deleteModal.patient?.firstName || (deleteModal.patient as any)?.first_name}{' '}
+              {deleteModal.patient?.lastName  || (deleteModal.patient as any)?.last_name}
             </strong>
             ? This action cannot be undone.
           </p>

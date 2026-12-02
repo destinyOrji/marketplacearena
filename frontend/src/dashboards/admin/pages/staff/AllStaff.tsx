@@ -16,8 +16,6 @@ const ROLE_TABS = [
   { key: 'gym-physio',   label: 'Gym & Physio',   color: 'bg-purple-100 text-purple-800' },
   { key: 'patient',      label: 'Patients',       color: 'bg-amber-100 text-amber-800' },
 ];
-
-const ROLE_LABELS: Record<string, string> = {
   professional: 'Professional',
   hospital:     'Hospital',
   ambulance:    'Ambulance',
@@ -49,14 +47,21 @@ const AllStaff: React.FC = () => {
   const fetchStaff = useCallback(async (page = 1) => {
     setLoading(true);
     try {
+      // "patient" tab should include both patient and client roles
+      const roleParam = activeRole === 'patient' ? undefined : activeRole || undefined;
       const res = await getStaff({
-        role:      activeRole || undefined,
+        role:      roleParam,
         search:    search     || undefined,
         status:    status     || undefined,
         page,
         page_size: 20,
       });
-      setUsers(res.data);
+      // If patient tab, filter client-side
+      let data = res.data;
+      if (activeRole === 'patient') {
+        data = data.filter((u: any) => u.role === 'patient' || u.role === 'client');
+      }
+      setUsers(data);
       setCounts(res.counts || {});
       setPagination(res.pagination);
     } catch (err) {
@@ -117,7 +122,12 @@ const AllStaff: React.FC = () => {
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="border-b border-gray-200 flex overflow-x-auto">
           {ROLE_TABS.map(tab => {
-            const count = tab.key === '' ? totalAll : (counts[tab.key] ?? 0);
+            // Patients tab counts both patient + client roles
+            const count = tab.key === ''
+              ? totalAll
+              : tab.key === 'patient'
+              ? (counts['patient'] || 0) + (counts['client'] || 0)
+              : (counts[tab.key] ?? 0);
             const active = activeRole === tab.key;
             return (
               <button
