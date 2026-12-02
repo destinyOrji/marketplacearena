@@ -16,6 +16,8 @@ const ROLE_TABS = [
   { key: 'gym-physio',   label: 'Gym & Physio',   color: 'bg-purple-100 text-purple-800' },
   { key: 'patient',      label: 'Patients',       color: 'bg-amber-100 text-amber-800' },
 ];
+
+const ROLE_LABELS: Record<string, string> = {
   professional: 'Professional',
   hospital:     'Hospital',
   ambulance:    'Ambulance',
