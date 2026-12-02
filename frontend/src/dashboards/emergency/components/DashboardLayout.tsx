@@ -5,6 +5,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import ErrorBoundary from './ErrorBoundary';
+import IncomingCallBanner from '../../../components/IncomingCallBanner';
 import { EmergencyProvider } from '../types';
 import { profileApi, availabilityApi } from '../services/api';
 import websocketService from '../services/websocket';
@@ -63,6 +64,7 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <div className="flex h-screen bg-gray-50">
+      <IncomingCallBanner />
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

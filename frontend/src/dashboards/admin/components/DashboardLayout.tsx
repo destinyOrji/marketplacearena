@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { FiMenu, FiSearch, FiUser, FiLogOut } from 'react-icons/fi';
 import Sidebar from './Sidebar';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
+import IncomingCallBanner from '../../../components/IncomingCallBanner';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -164,6 +165,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <IncomingCallBanner />
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div

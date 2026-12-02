@@ -64,6 +64,7 @@ const PaymentSettingsPage = lazy(() => import('./pages/settings/PaymentSettings'
 const EmailTemplatesPage = lazy(() => import('./pages/settings/EmailTemplates'));
 const AuditLogsPage = lazy(() => import('./pages/settings/AuditLogs'));
 const PlansPage = lazy(() => import('./pages/settings/Plans'));
+const OrganisationSettingsPage = lazy(() => import('./pages/settings/OrganisationSettings'));
 
 // Patient aggregate pages
 const AllAppointmentsPage = lazy(() => import('./pages/patients/AllAppointments'));
@@ -189,6 +190,7 @@ const AdminRoutes: React.FC = () => {
                   
                   {/* Settings Routes */}
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/organisation" element={<OrganisationSettingsPage />} />
                   <Route path="/settings/users" element={<AdminUsersPage />} />
                   <Route path="/settings/roles" element={<RolesPermissionsPage />} />
                   <Route path="/settings/system" element={<SystemSettingsPage />} />
