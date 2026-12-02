@@ -123,9 +123,9 @@ const ProviderDetail: React.FC = () => {
             <h2 className="text-2xl font-bold text-gray-900">{provider.serviceName}</h2>
             <p className="text-lg text-gray-600 mt-1">{provider.serviceType}</p>
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-              {provider.email && (
+              {(provider.email || provider.user?.email) && (
                 <div className="flex items-center text-gray-600 gap-2">
-                  <FiMail className="h-4 w-4" /> <span>{provider.email}</span>
+                  <FiMail className="h-4 w-4" /> <span>{provider.email || provider.user?.email}</span>
                 </div>
               )}
               <div className="flex items-center text-gray-600 gap-2">

@@ -11,6 +11,7 @@ const GymPhysioVerification: React.FC = () => {
   const [pendingProviders, setPendingProviders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [rejectModal, setRejectModal] = useState({ show: false, id: '', reason: '' });
 
   const getHeaders = () => ({
     headers: { Authorization: `Bearer ${authService.getAccessToken()}` },
@@ -44,13 +45,17 @@ const GymPhysioVerification: React.FC = () => {
     }
   };
 
-  const handleReject = async (id: string) => {
-    const reason = window.prompt('Reason for rejection:');
-    if (!reason) return;
-    setActionLoading(id + 'r');
+  const handleReject = (id: string) => {
+    setRejectModal({ show: true, id, reason: '' });
+  };
+
+  const handleRejectConfirm = async () => {
+    if (!rejectModal.reason.trim()) return;
+    setActionLoading(rejectModal.id + 'r');
     try {
-      await axios.post(`${API_BASE_URL}/admin/gym-physio/${id}/reject`, { reason }, getHeaders());
-      setPendingProviders(prev => prev.filter(p => (p._id || p.id) !== id));
+      await axios.post(`${API_BASE_URL}/admin/gym-physio/${rejectModal.id}/reject`, { reason: rejectModal.reason }, getHeaders());
+      setPendingProviders(prev => prev.filter(p => (p._id || p.id) !== rejectModal.id));
+      setRejectModal({ show: false, id: '', reason: '' });
     } catch {
       alert('Failed to reject provider.');
     } finally {
@@ -142,6 +147,33 @@ const GymPhysioVerification: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Reject Modal */}
+      {rejectModal.show && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Reject Provider</h3>
+            <p className="text-sm text-gray-500 mb-4">Provide a reason so the provider can address the issue.</p>
+            <textarea
+              rows={3}
+              value={rejectModal.reason}
+              onChange={e => setRejectModal(m => ({ ...m, reason: e.target.value }))}
+              placeholder="e.g. License document is not legible or missing"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 mb-4 resize-none"
+            />
+            <div className="flex gap-3">
+              <button onClick={() => setRejectModal({ show: false, id: '', reason: '' })}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 text-sm font-medium">
+                Cancel
+              </button>
+              <button onClick={handleRejectConfirm} disabled={!rejectModal.reason.trim() || !!actionLoading}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 disabled:opacity-50 text-sm font-medium">
+                {actionLoading ? 'Rejecting…' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

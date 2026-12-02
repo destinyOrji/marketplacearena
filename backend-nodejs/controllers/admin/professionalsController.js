@@ -135,6 +135,13 @@ exports.getProfessionalById = async (req, res) => {
             });
         }
 
+        // Get real appointment counts from Appointment model
+        const Appointment = require('../../models/Appointment');
+        const [totalAppointments, completedAppointments] = await Promise.all([
+            Appointment.countDocuments({ professional: professional._id }),
+            Appointment.countDocuments({ professional: professional._id, status: 'completed' }),
+        ]);
+
         const result = {
             id: professional._id,
             user: {
@@ -172,8 +179,8 @@ exports.getProfessionalById = async (req, res) => {
             currency: professional.currency,
             averageRating: professional.averageRating,
             totalReviews: professional.totalReviews,
-            totalAppointments: professional.totalAppointments,
-            completedAppointments: professional.completedAppointments,
+            totalAppointments,
+            completedAppointments,
             createdAt: professional.createdAt,
             updatedAt: professional.updatedAt
         };

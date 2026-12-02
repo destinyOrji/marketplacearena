@@ -14,22 +14,11 @@ const AllGymPhysio: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState('');
   const [verFilter, setVerFilter] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectTarget,    setRejectTarget]    = useState('');
+  const [rejectReason,    setRejectReason]    = useState('');
 
   const getHeaders = () => ({ headers: { Authorization: `Bearer ${authService.getAccessToken()}` } });
-
-  useEffect(() => { fetchList(); }, []);
-
-  const fetchList = async () => {
-    setLoading(true);
-    try {
-      const params: any = {};
-      if (verFilter === 'verified') params.verification_status = 'verified';
-      if (verFilter === 'pending') params.verification_status = 'pending';
-      const res = await axios.get(`${API_BASE_URL}/admin/gym-physio`, { ...getHeaders(), params });
-      setList(res.data?.data || []);
-    } catch { setList([]); }
-    finally { setLoading(false); }
-  };
 
   const handleVerify = async (id: string) => {
     setActionLoading(id + 'v');
@@ -40,13 +29,35 @@ const AllGymPhysio: React.FC = () => {
     finally { setActionLoading(null); }
   };
 
-  const handleReject = async (id: string) => {
-    const reason = window.prompt('Rejection reason:');
-    if (!reason) return;
-    setActionLoading(id + 'r');
+  useEffect(() => { fetchList(); }, [verFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchList = async () => {
+    setLoading(true);
     try {
-      await axios.post(`${API_BASE_URL}/admin/gym-physio/${id}/reject`, { reason }, getHeaders());
-      setList(prev => prev.map(p => (p._id || p.id) === id ? { ...p, isVerified: false } : p));
+      const params: any = { page_size: 100 };
+      if (verFilter === 'verified') params.verification_status = 'verified';
+      if (verFilter === 'pending')  params.verification_status = 'pending';
+      if (typeFilter)               params.business_type = typeFilter;
+      if (search)                   params.search = search;
+      const res = await axios.get(`${API_BASE_URL}/admin/gym-physio`, { ...getHeaders(), params });
+      setList(res.data?.data || []);
+    } catch { setList([]); }
+    finally { setLoading(false); }
+  };
+
+  const handleReject = async (id: string) => {
+    setRejectTarget(id);
+    setRejectReason('');
+    setShowRejectModal(true);
+  };
+
+  const handleRejectConfirm = async () => {
+    if (!rejectReason.trim()) return;
+    setActionLoading(rejectTarget + 'r');
+    try {
+      await axios.post(`${API_BASE_URL}/admin/gym-physio/${rejectTarget}/reject`, { reason: rejectReason }, getHeaders());
+      setList(prev => prev.map(p => (p._id || p.id) === rejectTarget ? { ...p, isVerified: false } : p));
+      setShowRejectModal(false);
     } catch { alert('Failed to reject'); }
     finally { setActionLoading(null); }
   };
@@ -173,6 +184,33 @@ const AllGymPhysio: React.FC = () => {
           </table>
         )}
       </div>
+
+      {/* Reject Modal */}
+      {showRejectModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Reject Provider</h3>
+            <p className="text-sm text-gray-500 mb-4">Provide a reason so the provider can address the issue.</p>
+            <textarea
+              rows={3}
+              value={rejectReason}
+              onChange={e => setRejectReason(e.target.value)}
+              placeholder="e.g. License document is not legible"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 mb-4"
+            />
+            <div className="flex gap-3">
+              <button onClick={() => setShowRejectModal(false)}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 text-sm font-medium">
+                Cancel
+              </button>
+              <button onClick={handleRejectConfirm} disabled={!rejectReason.trim() || !!actionLoading}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 disabled:opacity-50 text-sm font-medium">
+                {actionLoading ? 'Rejecting…' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

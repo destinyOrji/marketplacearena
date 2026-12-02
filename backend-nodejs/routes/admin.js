@@ -436,11 +436,11 @@ router.get('/plans',          adminAuth,       planController.listPlans);
 router.get('/plans/:id',      adminAuth,       planController.getPlan);
 // Super admin writes
 router.post('/plans',               adminAuth, checkPermission('settings_edit'), planController.createPlan);
+router.post('/plans/assign',        adminAuth, checkPermission('settings_edit'), planController.assignPlan);
 router.put('/plans/:id',            adminAuth, checkPermission('settings_edit'), planController.updatePlan);
 router.delete('/plans/:id',         adminAuth, checkPermission('settings_edit'), planController.deletePlan);
 router.patch('/plans/:id/toggle',   adminAuth, checkPermission('settings_edit'), planController.toggleStatus);
 router.patch('/plans/:id/default',  adminAuth, checkPermission('settings_edit'), planController.setDefault);
 router.post('/plans/:id/duplicate', adminAuth, checkPermission('settings_edit'), planController.duplicatePlan);
-router.post('/plans/assign',        adminAuth, checkPermission('settings_edit'), planController.assignPlan);
 
 module.exports = router;

@@ -79,6 +79,7 @@ const Overview: React.FC = () => {
   const totalProfessionals = s.totalProfessionals ?? s.total_professionals ?? 0;
   const totalPatients = s.totalPatients ?? s.total_patients ?? 0;
   const totalAmbulances = s.totalAmbulances ?? s.total_ambulances ?? 0;
+  const totalGymPhysio  = s.totalGymPhysio  ?? s.total_gym_physio ?? 0;
   const totalAppointments = s.appointments?.total ?? s.active_appointments ?? 0;
   const todayAppointments = s.appointments?.today ?? 0;
   const pendingVerifications = s.pendingVerifications?.total ?? s.pending_verifications ?? 0;
@@ -121,11 +122,12 @@ const Overview: React.FC = () => {
       )}
 
       {/* Row 1 - User Counts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-        <StatsCard title="Total Patients"       value={totalPatients}       icon={FiUsers}     iconBgColor="bg-blue-100"  iconColor="text-blue-600" />
-        <StatsCard title="Total Professionals"  value={totalProfessionals}  icon={FiUserCheck} iconBgColor="bg-blue-100"  iconColor="text-blue-600" />
-        <StatsCard title="Total Hospitals"      value={totalHospitals}      icon={FiActivity}  iconBgColor="bg-blue-100"  iconColor="text-blue-600" />
-        <StatsCard title="Total Ambulances"     value={totalAmbulances}     icon={FiTruck}     iconBgColor="bg-blue-100"  iconColor="text-blue-600" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
+        <StatsCard title="Total Patients"       value={totalPatients}       icon={FiUsers}     iconBgColor="bg-blue-100"   iconColor="text-blue-600" />
+        <StatsCard title="Total Professionals"  value={totalProfessionals}  icon={FiUserCheck} iconBgColor="bg-blue-100"   iconColor="text-blue-600" />
+        <StatsCard title="Total Hospitals"      value={totalHospitals}      icon={FiActivity}  iconBgColor="bg-green-100"  iconColor="text-green-600" />
+        <StatsCard title="Total Ambulances"     value={totalAmbulances}     icon={FiTruck}     iconBgColor="bg-red-100"    iconColor="text-red-600" />
+        <StatsCard title="Gym & Physio"         value={totalGymPhysio}      icon={FiActivity}  iconBgColor="bg-purple-100" iconColor="text-purple-600" />
       </div>
 
       {/* Row 2 - Activity Counts */}

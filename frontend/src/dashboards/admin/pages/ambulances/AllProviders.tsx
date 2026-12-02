@@ -132,16 +132,18 @@ const AllProviders: React.FC = () => {
                             </div>
                             <div>
                               <p className="text-sm font-semibold text-gray-900">{name}</p>
-                              <p className="text-xs text-gray-400">{p.email || ''}</p>
+                              <p className="text-xs text-gray-400">{p.email || p.user?.email || ''}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{p.service_type || p.serviceType || '—'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{p.registration_number || '—'}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{p.registration_number || p.registrationNumber || '—'}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{p.city && p.state ? `${p.city}, ${p.state}` : p.city || p.state || '—'}</td>
                         <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{p.phone || '—'}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${onlineBadge(p.is_online)}`}>{p.is_online ? 'Online' : 'Offline'}</span>
+                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${onlineBadge(p.is_online || p.isAvailable)}`}>
+                            {(p.is_online || p.isAvailable) ? 'Available' : 'Unavailable'}
+                          </span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${statusBadge(vs)}`}>{vs}</span>
