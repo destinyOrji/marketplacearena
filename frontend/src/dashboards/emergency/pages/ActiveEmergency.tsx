@@ -11,15 +11,20 @@ const ActiveEmergency: React.FC = () => {
 
   useEffect(() => {
     fetchActive();
-    const interval = setInterval(fetchActive, 30000); // refresh every 30s
+    const interval = setInterval(fetchActive, 10000); // refresh every 10s
     return () => clearInterval(interval);
   }, []);
 
   const fetchActive = async () => {
     try {
-      const res = await apiClient.get('/ambulance/bookings?status=active');
+      // Fetch ALL non-completed bookings — pending, accepted, and active
+      const res = await apiClient.get('/ambulance/bookings');
       const data = res.data?.data || [];
-      setActive(Array.isArray(data) ? data.filter((b: any) => b.status === 'active' || b.status === 'pending') : []);
+      setActive(
+        Array.isArray(data)
+          ? data.filter((b: any) => ['pending','accepted','active'].includes(b.status))
+          : []
+      );
     } catch { }
     finally { setLoading(false); }
   };
@@ -81,7 +86,11 @@ const ActiveEmergency: React.FC = () => {
       ) : (
         <div className="space-y-4">
           {active.map((b: any) => (
-            <div key={b._id || b.id} className="bg-white rounded-xl shadow-sm border-l-4 border-red-500 p-6 hover:shadow-md transition-shadow">
+            <div key={b._id || b.id} className={`bg-white rounded-xl shadow-sm border-l-4 p-6 hover:shadow-md transition-shadow ${
+              b.status === 'pending'  ? 'border-amber-500' :
+              b.status === 'accepted' ? 'border-blue-500'  :
+              b.status === 'active'   ? 'border-green-500' : 'border-red-500'
+            }`}>
               <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-4">
@@ -126,14 +135,59 @@ const ActiveEmergency: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex lg:flex-col gap-2">
-                  <button onClick={() => handleComplete(b._id || b.id)}
-                    className="flex-1 lg:flex-none px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Complete & Set Price
-                  </button>
+                <div className="flex lg:flex-col gap-2 flex-shrink-0">
+                  {/* Status badge */}
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase self-start ${
+                    b.status === 'pending'  ? 'bg-amber-100 text-amber-800' :
+                    b.status === 'accepted' ? 'bg-blue-100 text-blue-800' :
+                    b.status === 'active'   ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'
+                  }`}>
+                    {b.status === 'pending' ? '⏳ Pending' : b.status === 'accepted' ? '✅ Accepted' : '🚑 Active'}
+                  </span>
+
+                  {/* Accept button — only for pending */}
+                  {b.status === 'pending' && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await apiClient.put(`/ambulance/bookings/${b._id || b.id}/accept`);
+                          toast.success('Booking accepted — patient notified');
+                          fetchActive();
+                        } catch { toast.error('Failed to accept booking'); }
+                      }}
+                      className="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      Accept
+                    </button>
+                  )}
+
+                  {/* En Route button — for accepted */}
+                  {b.status === 'accepted' && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await apiClient.put(`/ambulance/bookings/${b._id || b.id}/accept`, { status: 'active' });
+                          toast.success('Status updated to En Route');
+                          fetchActive();
+                        } catch { toast.error('Failed to update status'); }
+                      }}
+                      className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2">
+                      🚑 En Route
+                    </button>
+                  )}
+
+                  {/* Complete & Set Price — for accepted or active */}
+                  {(b.status === 'accepted' || b.status === 'active') && (
+                    <button onClick={() => handleComplete(b._id || b.id)}
+                      className="px-5 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      Complete & Set Price
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
