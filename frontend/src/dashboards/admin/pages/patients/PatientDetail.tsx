@@ -182,15 +182,23 @@ const PatientDetail: React.FC = () => {
         </div>
       )}
 
-      {/* Stats */}
+      {/* Stats + Quick Links */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-lg shadow p-6 text-center">
+        <div
+          onClick={() => navigate(`/admin/patients/${patientId}/appointments`)}
+          className="bg-white rounded-lg shadow p-6 text-center cursor-pointer hover:shadow-md hover:border-blue-200 border border-transparent transition-all"
+        >
           <p className="text-3xl font-bold text-blue-600">{patient.totalAppointments || 0}</p>
           <p className="text-sm text-gray-500 mt-1">Total Appointments</p>
+          <p className="text-xs text-blue-500 mt-2 font-medium">View appointments →</p>
         </div>
-        <div className="bg-white rounded-lg shadow p-6 text-center">
+        <div
+          onClick={() => navigate(`/admin/patients/${patientId}/emergencies`)}
+          className="bg-white rounded-lg shadow p-6 text-center cursor-pointer hover:shadow-md hover:border-red-200 border border-transparent transition-all"
+        >
           <p className="text-3xl font-bold text-red-600">{patient.totalEmergencies || 0}</p>
           <p className="text-sm text-gray-500 mt-1">Emergency Bookings</p>
+          <p className="text-xs text-red-500 mt-2 font-medium">View emergencies →</p>
         </div>
       </div>
 

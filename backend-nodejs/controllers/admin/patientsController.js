@@ -103,6 +103,12 @@ exports.getPatientById = async (req, res) => {
 
         const client = await Client.findOne({ user: id });
 
+        // Count real emergency bookings
+        const EmergencyBooking = require('../../models/EmergencyBooking');
+        const totalEmergencies = client
+            ? await EmergencyBooking.countDocuments({ client: client._id })
+            : 0;
+
         const patient = {
             id: user._id,
             userid: user.userid,
@@ -127,6 +133,7 @@ exports.getPatientById = async (req, res) => {
             lastLogin: user.lastLogin,
             totalAppointments: client?.totalAppointments || 0,
             totalConsultations: client?.totalConsultations || 0,
+            totalEmergencies,
             lastAppointment: client?.lastAppointment || null
         };
 
@@ -266,15 +273,31 @@ exports.getPatientAppointments = async (req, res) => {
         }
 
         const appointments = await Appointment.find(query)
-            .populate('professional', 'user')
+            .populate({ path: 'professional', populate: { path: 'user', select: 'firstName lastName email' } })
             .populate('hospital', 'hospitalName')
+            .populate('service', 'title category')
             .sort({ scheduledDate: -1 });
 
-        res.json({
-            statuscode: 0,
-            status: 'success',
-            data: appointments
-        });
+        // Normalise to consistent shape for the frontend
+        const data = appointments.map(a => ({
+            id:               a._id,
+            scheduledDate:    a.scheduledDate,
+            scheduledTime:    a.scheduledTime,
+            appointmentType:  a.appointmentType,
+            appointmentMode:  a.appointmentMode,
+            status:           a.status,
+            consultationFee:  a.consultationFee || 0,
+            paymentStatus:    a.paymentStatus || 'pending',
+            reasonForVisit:   a.reasonForVisit || '',
+            professionalName: a.professional?.user
+                ? `${a.professional.user.firstName} ${a.professional.user.lastName}`.trim()
+                : a.hospital?.hospitalName || '—',
+            professionalType: a.professional?.professionalType || (a.hospital ? 'hospital' : '—'),
+            serviceTitle:     a.service?.title || a.reasonForVisit || '—',
+            notes:            a.clinicalNotes || a.notes || '',
+        }));
+
+        res.json({ statuscode: 0, status: 'success', data });
 
     } catch (error) {
         console.error('Get patient appointments error:', error);
@@ -327,20 +350,40 @@ exports.getPatientEmergencyBookings = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // This would be implemented when you have emergency booking model
-        const bookings = [];
+        const EmergencyBooking = require('../../models/EmergencyBooking');
 
-        res.json({
-            statuscode: 0,
-            status: 'success',
-            data: bookings
-        });
+        // Find the client profile for this user
+        const client = await Client.findOne({ user: id });
+        if (!client) {
+            return res.json({ statuscode: 0, status: 'success', data: [] });
+        }
+
+        const bookings = await EmergencyBooking.find({ client: client._id })
+            .populate('provider', 'serviceName serviceType phone emergencyNumber')
+            .sort({ createdAt: -1 });
+
+        const data = bookings.map(b => ({
+            id:              b._id,
+            emergencyType:   b.emergencyType || 'Emergency',
+            patientCondition: b.patientCondition || '',
+            contactNumber:   b.contactNumber || '',
+            status:          b.status,
+            paymentStatus:   b.paymentStatus || 'unpaid',
+            totalCost:       b.totalCost || 0,
+            pickupAddress:   b.pickupLocation?.address || '',
+            destination:     b.destination?.address || '',
+            providerName:    b.provider?.serviceName || '—',
+            providerPhone:   b.provider?.emergencyNumber || b.provider?.phone || '—',
+            createdAt:       b.createdAt,
+            completedAt:     b.completedAt || null,
+        }));
+
+        res.json({ statuscode: 0, status: 'success', data });
 
     } catch (error) {
         console.error('Get patient emergency bookings error:', error);
         res.status(500).json({
-            statuscode: 1,
-            status: 'error',
+            statuscode: 1, status: 'error',
             message: 'Failed to get patient emergency bookings',
             error: error.message
         });

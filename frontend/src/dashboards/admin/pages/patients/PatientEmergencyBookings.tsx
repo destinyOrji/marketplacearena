@@ -1,205 +1,162 @@
 /**
- * Patient Emergency Bookings View
- * Display all emergency bookings for a specific patient
+ * Patient Emergency Bookings — Admin
+ * Shows all emergency bookings for a specific patient using real data.
  */
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FiChevronLeft, FiAlertCircle } from 'react-icons/fi';
-import DataTable, { Column } from '../../components/DataTable';
-import { Modal } from '../../components';
 import { patientService } from '../../services/patientService';
-import { PatientEmergencyBooking } from '../../types';
+
+const STATUS_COLORS: Record<string, string> = {
+  pending:   'bg-amber-100 text-amber-800',
+  accepted:  'bg-blue-100 text-blue-800',
+  active:    'bg-indigo-100 text-indigo-800',
+  completed: 'bg-green-100 text-green-800',
+  cancelled: 'bg-red-100 text-red-800',
+};
+
+const PAYMENT_COLORS: Record<string, string> = {
+  unpaid:  'bg-red-100 text-red-700',
+  pending: 'bg-amber-100 text-amber-700',
+  paid:    'bg-green-100 text-green-700',
+};
 
 const PatientEmergencyBookings: React.FC = () => {
   const { patientId } = useParams<{ patientId: string }>();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState<PatientEmergencyBooking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [detailModal, setDetailModal] = useState<{ show: boolean; booking: PatientEmergencyBooking | null }>({
-    show: false,
-    booking: null
-  });
+  const [bookings,  setBookings]  = useState<any[]>([]);
+  const [selected,  setSelected]  = useState<any | null>(null);
+  const [loading,   setLoading]   = useState(true);
 
   useEffect(() => {
-    if (patientId) {
-      fetchEmergencyBookings();
-    }
-  }, [patientId]);
+    if (patientId) fetchBookings();
+  }, [patientId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchEmergencyBookings = async () => {
+  const fetchBookings = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const data = await patientService.getPatientEmergencyBookings(patientId!);
-      setBookings(data);
-    } catch (error) {
-      console.error('Failed to fetch emergency bookings:', error);
+      setBookings(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to fetch emergency bookings:', err);
+      setBookings([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleViewDetails = (booking: PatientEmergencyBooking) => {
-    setDetailModal({ show: true, booking });
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'accepted':
-        return 'bg-blue-100 text-blue-800';
-      case 'in_progress':
-        return 'bg-purple-100 text-purple-800';
-      case 'completed':
-        return 'bg-green-100 text-green-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const columns: Column<PatientEmergencyBooking>[] = [
-    {
-      key: 'id',
-      label: 'Booking ID',
-      sortable: true
-    },
-    {
-      key: 'booking_date',
-      label: 'Date',
-      sortable: true,
-      render: (booking) => new Date(booking.booking_date).toLocaleString()
-    },
-    {
-      key: 'emergency_type',
-      label: 'Emergency Type',
-      sortable: true,
-      render: (booking) => (
-        <div className="flex items-center">
-          <FiAlertCircle className="h-5 w-5 text-red-600 mr-2" />
-          <span className="font-medium">{booking.emergency_type}</span>
-        </div>
-      )
-    },
-    {
-      key: 'ambulance_provider',
-      label: 'Ambulance Provider',
-      sortable: true
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      sortable: true,
-      render: (booking) => (
-        <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(booking.status)}`}>
-          {booking.status.replace('_', ' ').toUpperCase()}
-        </span>
-      )
-    },
-    {
-      key: 'pickup_location',
-      label: 'Pickup Location',
-      sortable: false,
-      render: (booking) => (
-        <div className="max-w-xs truncate" title={booking.pickup_location}>
-          {booking.pickup_location}
-        </div>
-      )
-    }
-  ];
-
-  const renderActions = (booking: PatientEmergencyBooking) => (
-    <button
-      onClick={() => handleViewDetails(booking)}
-      className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-    >
-      View Details
-    </button>
-  );
-
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-          <button
-            onClick={() => navigate(`/admin/patients/${patientId}`)}
-            className="text-gray-600 hover:text-gray-900"
-          >
-            <FiChevronLeft className="h-6 w-6" />
-          </button>
+      <div className="flex items-center gap-4">
+        <button onClick={() => navigate(`/admin/patients/${patientId}`)}
+          className="text-gray-600 hover:text-gray-900">
+          <FiChevronLeft className="h-6 w-6" />
+        </button>
+        <div>
           <h1 className="text-2xl font-bold text-gray-900">Emergency Bookings</h1>
+          <p className="text-sm text-gray-500">{bookings.length} total</p>
         </div>
       </div>
 
-      {/* Data Table */}
-      <DataTable
-        columns={columns}
-        data={bookings}
-        searchable={false}
-        actions={renderActions}
-        loading={loading}
-        emptyMessage="No emergency bookings found for this patient"
-      />
-
-      {/* Detail Modal */}
-      <Modal
-        isOpen={detailModal.show}
-        onClose={() => setDetailModal({ show: false, booking: null })}
-        title="Emergency Booking Details"
-      >
-        {detailModal.booking && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm font-medium text-gray-500">Booking ID</p>
-                <p className="text-base text-gray-900">{detailModal.booking.id}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-500">Status</p>
-                <span className={`inline-block px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(detailModal.booking.status)}`}>
-                  {detailModal.booking.status.replace('_', ' ').toUpperCase()}
-                </span>
-              </div>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Emergency Type</p>
-              <p className="text-base text-gray-900">{detailModal.booking.emergency_type}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Ambulance Provider</p>
-              <p className="text-base text-gray-900">{detailModal.booking.ambulance_provider}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Booking Date</p>
-              <p className="text-base text-gray-900">
-                {new Date(detailModal.booking.booking_date).toLocaleString()}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Pickup Location</p>
-              <div className="flex items-start mt-1">
-                {/* Icon removed - not available in Feather Icons */}
-                <p className="text-base text-gray-900">{detailModal.booking.pickup_location}</p>
-              </div>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Destination</p>
-              <div className="flex items-start mt-1">
-                {/* Icon removed - not available in Feather Icons */}
-                <p className="text-base text-gray-900">{detailModal.booking.destination}</p>
-              </div>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Created At</p>
-              <p className="text-base text-gray-900">
-                {new Date(detailModal.booking.created_at).toLocaleString()}
-              </p>
-            </div>
+      {/* Table */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        {loading ? (
+          <div className="flex justify-center items-center h-48">
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-red-600" />
+          </div>
+        ) : bookings.length === 0 ? (
+          <div className="text-center py-16 text-gray-400">
+            <p className="text-4xl mb-3">🚑</p>
+            <p className="font-medium">No emergency bookings found</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-100">
+              <thead className="bg-gray-50">
+                <tr>
+                  {['Emergency Type','Provider','Pickup Location','Date','Status','Payment','Cost'].map(h => (
+                    <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {bookings.map((b: any) => (
+                  <tr key={b.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setSelected(b)}>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        <FiAlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+                        <span className="text-sm font-medium text-gray-900">{b.emergencyType || '—'}</span>
+                      </div>
+                      {b.patientCondition && <p className="text-xs text-gray-400 mt-0.5 ml-6 truncate max-w-[160px]">{b.patientCondition}</p>}
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="text-sm text-gray-900">{b.providerName || '—'}</p>
+                      <p className="text-xs text-gray-400">{b.providerPhone || ''}</p>
+                    </td>
+                    <td className="px-5 py-4 max-w-[160px]">
+                      <p className="text-sm text-gray-700 truncate">{b.pickupAddress || '—'}</p>
+                    </td>
+                    <td className="px-5 py-4 text-sm text-gray-600 whitespace-nowrap">
+                      {b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${STATUS_COLORS[b.status] || 'bg-gray-100 text-gray-700'}`}>
+                        {b.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${PAYMENT_COLORS[b.paymentStatus] || 'bg-gray-100 text-gray-700'}`}>
+                        {b.paymentStatus || 'unpaid'}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-sm font-medium text-gray-900 whitespace-nowrap">
+                      {b.totalCost > 0 ? `₦${b.totalCost.toLocaleString()}` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-      </Modal>
+      </div>
+
+      {/* Detail modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-gray-900">Booking Details</h2>
+              <button onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {[
+                ['Emergency Type', selected.emergencyType],
+                ['Status',         selected.status],
+                ['Payment',        selected.paymentStatus],
+                ['Cost',           selected.totalCost > 0 ? `₦${selected.totalCost.toLocaleString()}` : '—'],
+                ['Provider',       selected.providerName],
+                ['Provider Phone', selected.providerPhone],
+                ['Pickup',         selected.pickupAddress],
+                ['Destination',    selected.destination || '—'],
+                ['Date',           selected.createdAt ? new Date(selected.createdAt).toLocaleString() : '—'],
+                ['Completed',      selected.completedAt ? new Date(selected.completedAt).toLocaleString() : '—'],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <p className="text-xs text-gray-400 font-medium">{label}</p>
+                  <p className="text-gray-900 mt-0.5 capitalize">{value || '—'}</p>
+                </div>
+              ))}
+              {selected.patientCondition && (
+                <div className="col-span-2">
+                  <p className="text-xs text-gray-400 font-medium">Patient Condition</p>
+                  <p className="text-gray-900 mt-0.5">{selected.patientCondition}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
