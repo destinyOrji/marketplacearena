@@ -731,9 +731,17 @@ router.post('/emergency/book', protect, async (req, res) => {
         const client = await Client.findOne({ user: req.user._id });
         const ambulance = req.body.ambulanceId ? await Ambulance.findById(req.body.ambulanceId) : null;
 
+        // Get patient name from the User record
+        const User = require('../models/User');
+        const userRecord = await User.findById(req.user._id).select('firstName lastName');
+        const patientName = userRecord
+            ? `${userRecord.firstName || ''} ${userRecord.lastName || ''}`.trim()
+            : req.body.patientName || '';
+
         const booking = await EmergencyBooking.create({
             client: client?._id,
             provider: ambulance?._id,
+            patientName,
             emergencyType: req.body.emergencyType,
             patientCondition: req.body.patientCondition,
             contactNumber: req.body.contactNumber,

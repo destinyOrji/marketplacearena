@@ -110,7 +110,11 @@ const ActiveEmergency: React.FC = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-gray-50 rounded-lg p-3">
                       <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Patient Name</p>
-                      <p className="text-sm font-medium text-gray-900">{b.patient?.name || b.patientName || 'N/A'}</p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {b.patientName ||
+                         (b.client?.user ? `${b.client.user.firstName || ''} ${b.client.user.lastName || ''}`.trim() : '') ||
+                         'N/A'}
+                      </p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-3">
                       <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Contact Number</p>
