@@ -50,6 +50,7 @@ const BrowseServices = lazy(() => import('./dashboards/patient/pages/BrowseServi
 const BrowseGymPhysio = lazy(() => import('./dashboards/patient/pages/BrowseGymPhysio'));
 const BookConsultation = lazy(() => import('./dashboards/patient/pages/BookConsultation'));
 const EmergencyServices = lazy(() => import('./dashboards/patient/pages/EmergencyServices'));
+const EmergencyTracking = lazy(() => import('./dashboards/patient/pages/EmergencyTracking'));
 const MyAppointments = lazy(() => import('./dashboards/patient/pages/MyAppointments'));
 const MedicalRecords = lazy(() => import('./dashboards/patient/pages/MedicalRecords'));
 const Payments = lazy(() => import('./dashboards/patient/pages/Payments'));
@@ -207,6 +208,14 @@ function App() {
                   </SubscriptionGuard>
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/patient/emergency/tracking"
+              element={
+                <ProtectedRoute>
+                  <EmergencyTracking />
+                </ProtectedRoute>
+              }
             />
             <Route 
               path="/patient/appointments" 

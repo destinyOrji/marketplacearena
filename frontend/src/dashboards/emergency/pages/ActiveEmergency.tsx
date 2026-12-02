@@ -3,8 +3,11 @@ import apiClient from '../services/apiClient';
 import { toast } from 'react-toastify';
 
 const ActiveEmergency: React.FC = () => {
-  const [active, setActive] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [active,      setActive]      = useState<any[]>([]);
+  const [loading,     setLoading]     = useState(true);
+  const [priceModal,  setPriceModal]  = useState<{ show: boolean; bookingId: string } | null>(null);
+  const [price,       setPrice]       = useState('');
+  const [saving,      setSaving]      = useState(false);
 
   useEffect(() => {
     fetchActive();
@@ -22,11 +25,26 @@ const ActiveEmergency: React.FC = () => {
   };
 
   const handleComplete = async (id: string) => {
+    setPriceModal({ show: true, bookingId: id });
+    setPrice('');
+  };
+
+  const handleSetPriceAndComplete = async () => {
+    if (!priceModal || !price || parseFloat(price) <= 0) {
+      toast.error('Please enter a valid amount');
+      return;
+    }
+    setSaving(true);
     try {
-      await apiClient.put(`/ambulance/bookings/${id}/complete`);
-      toast.success('Emergency marked as completed');
+      await apiClient.put(`/ambulance/bookings/${priceModal.bookingId}/set-price`, {
+        totalCost: parseFloat(price),
+      });
+      toast.success('Job completed — patient will be notified to make payment');
+      setPriceModal(null);
+      setPrice('');
       fetchActive();
-    } catch { toast.error('Failed to update status'); }
+    } catch { toast.error('Failed to complete booking'); }
+    finally { setSaving(false); }
   };
 
   if (loading) return (
@@ -114,12 +132,45 @@ const ActiveEmergency: React.FC = () => {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    Complete
+                    Complete & Set Price
                   </button>
                 </div>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* ── Set Price Modal ───────────────────────────────────────────────── */}
+      {priceModal?.show && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Set Service Cost</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Enter the total cost for this emergency service. The patient will be prompted to pay after you complete.
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Total Cost (₦)</label>
+              <input
+                type="number" min="0" step="100"
+                value={price}
+                onChange={e => setPrice(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                placeholder="e.g. 15000"
+                autoFocus
+              />
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setPriceModal(null)}
+                className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 text-sm font-medium">
+                Cancel
+              </button>
+              <button onClick={handleSetPriceAndComplete} disabled={saving}
+                className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50 text-sm font-medium">
+                {saving ? 'Saving…' : 'Complete & Notify Patient'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

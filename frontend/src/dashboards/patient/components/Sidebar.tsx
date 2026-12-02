@@ -4,7 +4,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  FiHome, FiSearch, FiZap, FiCalendar, FiAlertTriangle,
+  FiHome, FiSearch, FiZap, FiCalendar, FiAlertTriangle, FiActivity,
   FiFileText, FiCreditCard, FiMessageSquare, FiUser, FiLogOut, FiX,
 } from 'react-icons/fi';
 
@@ -27,6 +27,7 @@ const navItems: NavItem[] = [
   { id: 'browse-gym',       label: 'Browse Gym & Physio',  icon: FiZap,           path: '/patient/browse-gym-physio' },
   { id: 'appointments',     label: 'Appointments',         icon: FiCalendar,      path: '/patient/appointments' },
   { id: 'emergency',        label: 'Emergency',            icon: FiAlertTriangle, path: '/patient/emergency' },
+  { id: 'emergency-track', label: 'Track Emergency',       icon: FiActivity,      path: '/patient/emergency/tracking' },
   { id: 'records',          label: 'Records',              icon: FiFileText,      path: '/patient/medical-records' },
   { id: 'payments',         label: 'Payments',             icon: FiCreditCard,    path: '/patient/payments' },
   { id: 'feedback',         label: 'Feedback',             icon: FiMessageSquare, path: '/patient/feedback' },

@@ -40,6 +40,17 @@ const emergencyBookingSchema = new mongoose.Schema({
     cancellationReason: String,
     patientName: String,
     notes: String,
+    totalCost: {
+        type: Number,
+        default: 0,
+    },
+    paymentStatus: {
+        type: String,
+        enum: ['unpaid', 'pending', 'paid'],
+        default: 'unpaid',
+    },
+    paymentReference: String,
+    paymentMethod: String,
 }, { timestamps: true });
 
 module.exports = mongoose.model('EmergencyBooking', emergencyBookingSchema);

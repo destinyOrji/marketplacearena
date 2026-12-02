@@ -285,6 +285,148 @@ router.put('/bookings/:id/complete', protect, async (req, res) => {
     }
 });
 
+// ── Patient: get their own bookings (tracking) ─────────────────────────────
+router.get('/my-bookings', protect, async (req, res) => {
+    try {
+        const EmergencyBooking = require('../models/EmergencyBooking');
+        const Client = require('../models/Client');
+
+        // Find the client profile for this user
+        const client = await Client.findOne({ user: req.user._id });
+        if (!client) {
+            return res.status(404).json({ success: false, message: 'Patient profile not found' });
+        }
+
+        const bookings = await EmergencyBooking.find({ client: client._id })
+            .populate('provider', 'serviceName serviceType phone emergencyNumber')
+            .sort({ createdAt: -1 });
+
+        res.json({ success: true, data: bookings });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ── Patient: get single booking for tracking ───────────────────────────────
+router.get('/my-bookings/:id', protect, async (req, res) => {
+    try {
+        const EmergencyBooking = require('../models/EmergencyBooking');
+        const booking = await EmergencyBooking.findById(req.params.id)
+            .populate('provider', 'serviceName serviceType phone emergencyNumber baseAddress');
+        if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+        res.json({ success: true, data: booking });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ── Ambulance: set price when completing a job ─────────────────────────────
+router.put('/bookings/:id/set-price', protect, async (req, res) => {
+    try {
+        const EmergencyBooking = require('../models/EmergencyBooking');
+        const { totalCost } = req.body;
+        if (!totalCost || totalCost <= 0) {
+            return res.status(400).json({ success: false, message: 'Valid total cost is required' });
+        }
+        const booking = await EmergencyBooking.findByIdAndUpdate(
+            req.params.id,
+            { totalCost, status: 'completed', completedAt: new Date() },
+            { new: true }
+        );
+        if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+        // Update ambulance stats
+        const Ambulance = require('../models/Ambulance');
+        const ambulance = await Ambulance.findOne({ user: req.user._id });
+        if (ambulance) { ambulance.completedBookings += 1; await ambulance.save(); }
+
+        res.json({ success: true, data: booking, message: 'Price set and booking completed' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ── Patient: pay for completed booking ────────────────────────────────────
+router.post('/my-bookings/:id/pay', protect, async (req, res) => {
+    try {
+        const EmergencyBooking = require('../models/EmergencyBooking');
+        const { paymentMethod } = req.body; // 'cash' | 'card' | 'transfer'
+
+        const booking = await EmergencyBooking.findById(req.params.id);
+        if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+        if (booking.paymentStatus === 'paid') {
+            return res.status(400).json({ success: false, message: 'Already paid' });
+        }
+        if (booking.status !== 'completed') {
+            return res.status(400).json({ success: false, message: 'Service must be completed before payment' });
+        }
+
+        const reference = `EMG-${booking._id.toString().slice(-8).toUpperCase()}-${Date.now()}`;
+
+        if (paymentMethod === 'cash') {
+            // Cash — mark paid directly
+            await EmergencyBooking.findByIdAndUpdate(booking._id, {
+                paymentStatus: 'paid',
+                paymentMethod:    'cash',
+                paymentReference: reference,
+            });
+            return res.json({ success: true, message: 'Cash payment recorded', data: { paymentMethod: 'cash' } });
+        }
+
+        // Card/transfer — initialize Paystack
+        const { initializeTransaction } = require('../services/paystackService');
+        const User = require('../models/User');
+        const user = await User.findById(req.user._id);
+
+        const paystackResponse = await initializeTransaction(
+            user.email,
+            booking.totalCost,
+            reference,
+            { bookingId: booking._id.toString(), type: 'emergency_payment' },
+            `${process.env.FRONTEND_URL}/patient/emergency/payment-verify?bookingId=${booking._id}`
+        );
+
+        if (!paystackResponse.status) {
+            return res.status(500).json({ success: false, message: 'Failed to initialize payment' });
+        }
+
+        await EmergencyBooking.findByIdAndUpdate(booking._id, {
+            paymentStatus:    'pending',
+            paymentReference: reference,
+            paymentMethod:    paymentMethod || 'card',
+        });
+
+        res.json({
+            success: true,
+            data: {
+                authorizationUrl: paystackResponse.data.authorization_url,
+                reference:        paystackResponse.data.reference,
+            },
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ── Patient: verify payment after Paystack redirect ───────────────────────
+router.post('/my-bookings/:id/verify-payment', protect, async (req, res) => {
+    try {
+        const EmergencyBooking = require('../models/EmergencyBooking');
+        const { verifyTransaction } = require('../services/paystackService');
+        const { reference } = req.body;
+
+        const pRes = await verifyTransaction(reference);
+        if (!pRes.status || pRes.data.status !== 'success') {
+            return res.status(400).json({ success: false, message: 'Payment verification failed' });
+        }
+
+        await EmergencyBooking.findByIdAndUpdate(req.params.id, { paymentStatus: 'paid' });
+        res.json({ success: true, message: 'Payment confirmed' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 router.put('/bookings/:id/cancel', protect, async (req, res) => {
     try {
         const EmergencyBooking = require('../models/EmergencyBooking');
