@@ -49,26 +49,26 @@ const ProfessionalRoutes: React.FC = () => {
         <Route path="/" element={<Navigate to="/professional/dashboard" replace />} />
 
         <Route element={<DashboardLayout />}>
-          {/* ── Always accessible ── */}
+          {/* Always accessible */}
           <Route path="/dashboard"     element={<DashboardHome />} />
           <Route path="/profile"       element={<ProfileOnboarding />} />
           <Route path="/settings"      element={<Settings />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/subscription"  element={<Subscription />} />
 
-          {/* ── Feature-gated routes ── */}
-          <Route path="/services"        element={<Feat feature="canCreateService"      name="My Services">       <MyServices />           </Feat>} />
-          <Route path="/jobs"            element={<Feat feature="canApplyForJobs"       name="Browse Jobs">       <BrowseJobs />           </Feat>} />
-          <Route path="/applications"    element={<Feat feature="canApplyForJobs"       name="My Applications">   <MyApplications />       </Feat>} />
-          <Route path="/approved-jobs"   element={<Feat feature="canApplyForJobs"       name="Approved Jobs">     <ApprovedJobs />         </Feat>} />
-          <Route path="/appointments"    element={<Feat feature="canAcceptAppointments" name="Appointments">      <Appointments />         </Feat>} />
-          <Route path="/schedule"        element={<Feat feature="canManageSchedule"     name="Schedule">          <ScheduleAvailability /> </Feat>} />
-          <Route path="/payments"        element={<Feat feature="canReceivePayments"    name="Payments & Earnings"><PaymentsEarnings />    </Feat>} />
-          <Route path="/analytics"       element={<Feat feature="canViewAnalytics"      name="Analytics">         <Analytics />            </Feat>} />
-          <Route path="/patient-records" element={<Feat feature="canViewPatientRecords" name="Patient Records">   <PatientRecords />       </Feat>} />
+          {/* Feature-gated routes */}
+          <Route path="/services"        element={<Feat feature="canCreateService"      name="My Services"><MyServices /></Feat>} />
+          <Route path="/jobs"            element={<Feat feature="canApplyForJobs"       name="Browse Jobs"><BrowseJobs /></Feat>} />
+          <Route path="/applications"    element={<Feat feature="canApplyForJobs"       name="My Applications"><MyApplications /></Feat>} />
+          <Route path="/approved-jobs"   element={<Feat feature="canApplyForJobs"       name="Approved Jobs"><ApprovedJobs /></Feat>} />
+          <Route path="/appointments"    element={<Feat feature="canAcceptAppointments" name="Appointments"><Appointments /></Feat>} />
+          <Route path="/schedule"        element={<Feat feature="canManageSchedule"     name="Schedule"><ScheduleAvailability /></Feat>} />
+          <Route path="/payments"        element={<Feat feature="canReceivePayments"    name="Payments and Earnings"><PaymentsEarnings /></Feat>} />
+          <Route path="/analytics"       element={<Feat feature="canViewAnalytics"      name="Analytics"><Analytics /></Feat>} />
+          <Route path="/patient-records" element={<Feat feature="canViewPatientRecords" name="Patient Records"><PatientRecords /></Feat>} />
         </Route>
 
-        {/* Video call is full-screen — outside DashboardLayout */}
+        {/* Video call outside DashboardLayout */}
         <Route path="/video-call/:appointmentId"
           element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
 
