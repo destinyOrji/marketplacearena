@@ -401,15 +401,14 @@ exports.assignPlan = async (req, res) => {
                 return res.status(404).json({ statuscode: 1, status: 'error', message: `No active users found with role "${targetRole}".` });
             }
 
-            const Subscription = require('../models/Subscription');
             const isFree    = plan.isFree || plan.effectivePrice === 0;
             const startDate = new Date();
             const endDate   = new Date(startDate);
-            if (isFree || plan.billingInterval === 'one_time') {
-                endDate.setFullYear(endDate.getFullYear() + 100);
-            } else {
-                endDate.setMonth(endDate.getMonth() + (plan.durationMonths || 1));
-            }
+            const interval  = plan.billingInterval || 'monthly';
+            if (interval === 'one_time')  endDate.setFullYear(endDate.getFullYear() + 10);
+            else if (interval === 'yearly')    endDate.setFullYear(endDate.getFullYear() + 1);
+            else if (interval === '6-months')  endDate.setMonth(endDate.getMonth() + 6);
+            else                               endDate.setDate(endDate.getDate() + 30);
 
             let assigned = 0;
             let skipped  = 0;
@@ -458,11 +457,11 @@ exports.assignPlan = async (req, res) => {
         const isFree    = plan.isFree || plan.effectivePrice === 0;
         const startDate = new Date();
         const endDate   = new Date(startDate);
-        if (isFree || plan.billingInterval === 'one_time') {
-            endDate.setFullYear(endDate.getFullYear() + 100);
-        } else {
-            endDate.setMonth(endDate.getMonth() + (plan.durationMonths || 1));
-        }
+        const interval2 = plan.billingInterval || 'monthly';
+        if (interval2 === 'one_time')       endDate.setFullYear(endDate.getFullYear() + 10);
+        else if (interval2 === 'yearly')    endDate.setFullYear(endDate.getFullYear() + 1);
+        else if (interval2 === '6-months')  endDate.setMonth(endDate.getMonth() + 6);
+        else                                endDate.setDate(endDate.getDate() + 30);
 
         const subscription = await Subscription.create({
             user:          user._id,

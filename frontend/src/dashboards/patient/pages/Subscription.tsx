@@ -164,6 +164,8 @@ const Subscription: React.FC = () => {
     return Math.max(0, Math.ceil((new Date(activeSubscription.endDate).getTime() - Date.now()) / 86400000));
   };
 
+  const isFreeActive = activeSubscription?.amount === 0 || activeSubscription?.plan?.toLowerCase().includes('free');
+
   const formatDate = (d: string) =>
     new Date(d).toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -222,12 +224,25 @@ const Subscription: React.FC = () => {
                 <h3 className="text-lg font-bold">Active Subscription</h3>
               </div>
               <p className="text-green-100 text-sm">Plan: <strong className="text-white capitalize">{activeSubscription.plan}</strong></p>
-              <p className="text-green-100 text-sm mt-1">Valid until: <strong className="text-white">{formatDate(activeSubscription.endDate)}</strong></p>
-              <p className="text-green-100 text-sm mt-1"><strong className="text-white">{getDaysRemaining()} days</strong> remaining</p>
+              <p className="text-green-100 text-sm mt-1">Valid until: <strong className="text-white">
+                {isFreeActive ? 'Renews monthly' : formatDate(activeSubscription.endDate)}
+              </strong></p>
+              {!isFreeActive && (
+                <p className="text-green-100 text-sm mt-1"><strong className="text-white">{getDaysRemaining()} days</strong> remaining</p>
+              )}
             </div>
             <div className="bg-white bg-opacity-20 rounded-2xl px-5 py-3 text-center">
-              <p className="text-3xl font-bold">{getDaysRemaining()}</p>
-              <p className="text-xs text-green-100">days left</p>
+              {isFreeActive ? (
+                <>
+                  <p className="text-2xl font-bold">FREE</p>
+                  <p className="text-xs text-green-100">plan</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-3xl font-bold">{getDaysRemaining()}</p>
+                  <p className="text-xs text-green-100">days left</p>
+                </>
+              )}
             </div>
           </div>
         </div>

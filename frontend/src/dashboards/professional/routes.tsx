@@ -1,12 +1,9 @@
 /**
- * Professional Dashboard Routes
- * Routes that require an active subscription are wrapped in SubscriptionGuard.
- * Exempt (always accessible): dashboard, profile, settings, notifications, subscription.
- */
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './components/DashboardLayout';
 import SubscriptionGuard from './components/SubscriptionGuard';
+import FeatureGuard from './components/FeatureGuard';
 
 // ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 const DashboardHome        = lazy(() => import('./pages/DashboardHome'));
@@ -31,9 +28,18 @@ const LoadingFallback = () => (
   </div>
 );
 
-// ─── Convenience wrapper ──────────────────────────────────────────────────────
+// ─── Wrappers ─────────────────────────────────────────────────────────────────
 const Gated: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <SubscriptionGuard>{children}</SubscriptionGuard>
+);
+
+// Feature-gated: requires subscription AND the specific feature flag
+const Feat: React.FC<{ feature: string; name: string; children: React.ReactNode }> = ({ feature, name, children }) => (
+  <SubscriptionGuard>
+    <FeatureGuard feature={feature} featureName={name}>
+      {children}
+    </FeatureGuard>
+  </SubscriptionGuard>
 );
 
 const ProfessionalRoutes: React.FC = () => {
@@ -50,25 +56,24 @@ const ProfessionalRoutes: React.FC = () => {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/subscription"  element={<Subscription />} />
 
-          {/* ── Requires active subscription ── */}
-          <Route path="/services"      element={<Gated><MyServices /></Gated>} />
-          <Route path="/jobs"          element={<Gated><BrowseJobs /></Gated>} />
-          <Route path="/applications"  element={<Gated><MyApplications /></Gated>} />
-          <Route path="/approved-jobs" element={<Gated><ApprovedJobs /></Gated>} />
-          <Route path="/appointments"  element={<Gated><Appointments /></Gated>} />
-          <Route path="/schedule"      element={<Gated><ScheduleAvailability /></Gated>} />
-          <Route path="/payments"      element={<Gated><PaymentsEarnings /></Gated>} />
-          <Route path="/analytics"     element={<Gated><Analytics /></Gated>} />
-          <Route path="/patient-records" element={<Gated><PatientRecords /></Gated>} />
+          {/* ── Feature-gated routes ── */}
+          <Route path="/services"        element={<Feat feature="canCreateService"      name="My Services">       <MyServices />           </Feat>} />
+          <Route path="/jobs"            element={<Feat feature="canApplyForJobs"       name="Browse Jobs">       <BrowseJobs />           </Feat>} />
+          <Route path="/applications"    element={<Feat feature="canApplyForJobs"       name="My Applications">   <MyApplications />       </Feat>} />
+          <Route path="/approved-jobs"   element={<Feat feature="canApplyForJobs"       name="Approved Jobs">     <ApprovedJobs />         </Feat>} />
+          <Route path="/appointments"    element={<Feat feature="canAcceptAppointments" name="Appointments">      <Appointments />         </Feat>} />
+          <Route path="/schedule"        element={<Feat feature="canManageSchedule"     name="Schedule">          <ScheduleAvailability /> </Feat>} />
+          <Route path="/payments"        element={<Feat feature="canReceivePayments"    name="Payments & Earnings"><PaymentsEarnings />    </Feat>} />
+          <Route path="/analytics"       element={<Feat feature="canViewAnalytics"      name="Analytics">         <Analytics />            </Feat>} />
+          <Route path="/patient-records" element={<Feat feature="canViewPatientRecords" name="Patient Records">   <PatientRecords />       </Feat>} />
         </Route>
 
         {/* Video call is full-screen — outside DashboardLayout */}
-        <Route path="/video-call/:appointmentId" element={<Gated><VideoCall /></Gated>} />
+        <Route path="/video-call/:appointmentId"
+          element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
 
         <Route path="*" element={<Navigate to="/professional/dashboard" replace />} />
       </Routes>
     </Suspense>
   );
 };
-
-export default ProfessionalRoutes;

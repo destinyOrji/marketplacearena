@@ -242,10 +242,23 @@ exports.verifyPhoneOTP = async (req, res) => {
 
         await OTPStorage.deleteOne({ _id: otpRecord._id });
 
+        // ── Mark the user's email as verified ─────────────────────────────────
+        const normalizedId = identifier.toLowerCase().trim();
+        const updatedUser = await User.findOneAndUpdate(
+            { $or: [{ email: normalizedId }, { phone: identifier }] },
+            { $set: { emailVerified: true, phoneVerified: true } },
+            { new: true }
+        );
+
         res.status(200).json({
             statuscode: 0, status: "success", success: true,
             message: "Email verified successfully",
-            data: { email: identifier, verified: true }
+            data: {
+                email:         identifier,
+                verified:      true,
+                emailVerified: true,
+                userId:        updatedUser?._id || null,
+            }
         });
     } catch (error) {
         console.error('Verify OTP Error:', error);

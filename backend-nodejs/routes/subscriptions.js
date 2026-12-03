@@ -26,14 +26,24 @@ const { sendInvoiceEmail, sendReceiptEmail }        = require('../services/email
 
 /**
  * Calculate end date from a Plan document.
- * Free / one_time plans get 100 years (effectively permanent).
+/**
+ * Calculate subscription end date based on billing interval.
+ * Free plans follow the same duration as paid plans — they're just ₦0.
+ * Only 'one_time' plans are truly permanent (10 years effectively).
  */
 const calcEndDate = (plan, startDate = new Date()) => {
     const d = new Date(startDate);
-    if (plan.isFree || plan.regularPrice === 0 || plan.billingInterval === 'one_time') {
-        d.setFullYear(d.getFullYear() + 100);
+    const interval = plan.billingInterval || 'monthly';
+
+    if (interval === 'one_time') {
+        d.setFullYear(d.getFullYear() + 10);     // "Lifetime"
+    } else if (interval === 'yearly') {
+        d.setFullYear(d.getFullYear() + 1);      // 12 months
+    } else if (interval === '6-months') {
+        d.setMonth(d.getMonth() + 6);            // 6 months
     } else {
-        d.setMonth(d.getMonth() + (plan.durationMonths || 1));
+        // 'monthly' (default) — 30 days
+        d.setDate(d.getDate() + 30);
     }
     return d;
 };

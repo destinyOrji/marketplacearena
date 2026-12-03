@@ -178,6 +178,8 @@ const ProviderSubscription: React.FC<ProviderSubscriptionProps> = ({
     return Math.max(0, Math.ceil((new Date(activeSub.endDate).getTime() - Date.now()) / 86400000));
   };
 
+  const isFreeSub = activeSub?.amount === 0 || activeSub?.plan?.toLowerCase().includes('free');
+
   const formatDate = (d: string) =>
     new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
