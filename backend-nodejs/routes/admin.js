@@ -30,6 +30,123 @@ router.get('/dashboard/emergency-stats',     adminAuth, checkPermission('dashboa
 router.get('/dashboard/revenue-distribution',adminAuth, checkPermission('dashboard_view'), adminDashboardController.getRevenueDistribution);
 router.get('/dashboard/recent-activities',   adminAuth, checkPermission('dashboard_view'), adminDashboardController.getRecentActivities);
 
+// ─── Subscriptions (all platform subscriptions) ──────────────────────────────
+router.get('/subscriptions', adminAuth, checkPermission('settings_edit'), async (req, res) => {
+    try {
+        const Subscription = require('../models/Subscription');
+        const { page = 1, page_size = 20, status, role, search } = req.query;
+        const skip = (parseInt(page) - 1) * parseInt(page_size);
+
+        const query = {};
+        if (status) query.status = status;
+        if (role)   query.providerType = role;
+
+        const subs = await Subscription.find(query)
+            .populate('user', 'firstName lastName email role')
+            .populate('planRef', 'planName eligibility regularPrice')
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(parseInt(page_size));
+
+        let result = subs.filter(s => s.user);
+
+        // search by name/email
+        if (search) {
+            const q = search.toLowerCase();
+            result = result.filter(s =>
+                s.user?.firstName?.toLowerCase().includes(q) ||
+                s.user?.lastName?.toLowerCase().includes(q)  ||
+                s.user?.email?.toLowerCase().includes(q)     ||
+                s.planName?.toLowerCase().includes(q)
+            );
+        }
+
+        const total = await Subscription.countDocuments(query);
+
+        // aggregate stats
+        const [active, expired, cancelled, revenue] = await Promise.all([
+            Subscription.countDocuments({ status: 'active' }),
+            Subscription.countDocuments({ status: 'expired' }),
+            Subscription.countDocuments({ status: 'cancelled' }),
+            Subscription.aggregate([
+                { $match: { paymentStatus: 'completed' } },
+                { $group: { _id: null, total: { $sum: '$amount' } } }
+            ]).then(r => r[0]?.total || 0),
+        ]);
+
+        res.json({
+            statuscode: 0, status: 'success',
+            data: result.map(s => ({
+                id:            s._id,
+                user: {
+                    id:        s.user?._id,
+                    name:      `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim(),
+                    email:     s.user?.email || '',
+                    role:      s.user?.role  || s.providerType || '',
+                },
+                planName:      s.planName || s.plan || '—',
+                planRef:       s.planRef?._id || null,
+                providerType:  s.providerType,
+                amount:        s.amount,
+                currency:      s.currency || 'NGN',
+                status:        s.status,
+                paymentStatus: s.paymentStatus,
+                startDate:     s.startDate,
+                endDate:       s.endDate,
+                daysLeft:      Math.max(0, Math.ceil((new Date(s.endDate) - new Date()) / 86400000)),
+                autoRenew:     s.autoRenew || false,
+                cancelReason:  s.cancelReason || '',
+                createdAt:     s.createdAt,
+            })),
+            stats: { active, expired, cancelled, totalRevenue: revenue },
+            pagination: {
+                page:        parseInt(page),
+                page_size:   parseInt(page_size),
+                total,
+                total_pages: Math.ceil(total / parseInt(page_size)) || 1,
+            },
+        });
+    } catch (err) {
+        res.status(500).json({ statuscode: 1, status: 'error', message: err.message });
+    }
+});
+
+// Cancel a subscription
+router.post('/subscriptions/:id/cancel', adminAuth, checkPermission('settings_edit'), async (req, res) => {
+    try {
+        const Subscription = require('../models/Subscription');
+        const { reason } = req.body;
+        const sub = await Subscription.findByIdAndUpdate(req.params.id, {
+            status:       'cancelled',
+            cancelledAt:  new Date(),
+            cancelReason: reason || 'Cancelled by admin',
+        }, { new: true });
+        if (!sub) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Subscription not found' });
+        res.json({ statuscode: 0, status: 'success', message: 'Subscription cancelled', data: sub });
+    } catch (err) {
+        res.status(500).json({ statuscode: 1, status: 'error', message: err.message });
+    }
+});
+
+// Extend a subscription by N days
+router.post('/subscriptions/:id/extend', adminAuth, checkPermission('settings_edit'), async (req, res) => {
+    try {
+        const Subscription = require('../models/Subscription');
+        const { days = 30 } = req.body;
+        const sub = await Subscription.findById(req.params.id);
+        if (!sub) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Subscription not found' });
+
+        const base    = sub.endDate > new Date() ? sub.endDate : new Date();
+        const newEnd  = new Date(base);
+        newEnd.setDate(newEnd.getDate() + parseInt(days));
+
+        await Subscription.findByIdAndUpdate(sub._id, { endDate: newEnd, status: 'active' });
+        res.json({ statuscode: 0, status: 'success', message: `Extended by ${days} days`, data: { newEndDate: newEnd } });
+    } catch (err) {
+        res.status(500).json({ statuscode: 1, status: 'error', message: err.message });
+    }
+});
+
 // ─── Staff (all platform users by role) ──────────────────────────────────────
 router.get('/staff', adminAuth, checkPermission('users_view'), async (req, res) => {
     try {
