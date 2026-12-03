@@ -1,11 +1,9 @@
-/**
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './components/DashboardLayout';
 import SubscriptionGuard from './components/SubscriptionGuard';
 import FeatureGuard from './components/FeatureGuard';
 
-// ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 const DashboardHome        = lazy(() => import('./pages/DashboardHome'));
 const ProfileOnboarding    = lazy(() => import('./pages/ProfileOnboarding'));
 const MyServices           = lazy(() => import('./pages/MyServices'));
@@ -28,12 +26,6 @@ const LoadingFallback = () => (
   </div>
 );
 
-// ─── Wrappers ─────────────────────────────────────────────────────────────────
-const Gated: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <SubscriptionGuard>{children}</SubscriptionGuard>
-);
-
-// Feature-gated: requires subscription AND the specific feature flag
 const Feat: React.FC<{ feature: string; name: string; children: React.ReactNode }> = ({ feature, name, children }) => (
   <SubscriptionGuard>
     <FeatureGuard feature={feature} featureName={name}>
@@ -47,16 +39,12 @@ const ProfessionalRoutes: React.FC = () => {
     <Suspense fallback={<LoadingFallback />}>
       <Routes>
         <Route path="/" element={<Navigate to="/professional/dashboard" replace />} />
-
         <Route element={<DashboardLayout />}>
-          {/* Always accessible */}
           <Route path="/dashboard"     element={<DashboardHome />} />
           <Route path="/profile"       element={<ProfileOnboarding />} />
           <Route path="/settings"      element={<Settings />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/subscription"  element={<Subscription />} />
-
-          {/* Feature-gated routes */}
           <Route path="/services"        element={<Feat feature="canCreateService"      name="My Services"><MyServices /></Feat>} />
           <Route path="/jobs"            element={<Feat feature="canApplyForJobs"       name="Browse Jobs"><BrowseJobs /></Feat>} />
           <Route path="/applications"    element={<Feat feature="canApplyForJobs"       name="My Applications"><MyApplications /></Feat>} />
@@ -67,13 +55,11 @@ const ProfessionalRoutes: React.FC = () => {
           <Route path="/analytics"       element={<Feat feature="canViewAnalytics"      name="Analytics"><Analytics /></Feat>} />
           <Route path="/patient-records" element={<Feat feature="canViewPatientRecords" name="Patient Records"><PatientRecords /></Feat>} />
         </Route>
-
-        {/* Video call outside DashboardLayout */}
-        <Route path="/video-call/:appointmentId"
-          element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
-
+        <Route path="/video-call/:appointmentId" element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
         <Route path="*" element={<Navigate to="/professional/dashboard" replace />} />
       </Routes>
     </Suspense>
   );
 };
+
+export default ProfessionalRoutes;
