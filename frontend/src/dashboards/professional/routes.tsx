@@ -3,7 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './components/DashboardLayout';
 import SubscriptionGuard from './components/SubscriptionGuard';
 import FeatureGuard from './components/FeatureGuard';
-import AppLoader, { MinSuspense } from '../../../components/AppLoader';
+import AppLoader, { MinSuspense } from '../../components/AppLoader';
 
 const DashboardHome        = lazy(() => import('./pages/DashboardHome'));
 const ProfileOnboarding    = lazy(() => import('./pages/ProfileOnboarding'));
