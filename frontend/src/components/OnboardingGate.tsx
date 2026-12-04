@@ -53,7 +53,24 @@ const OnboardingGate: React.FC<Props> = ({
       .then(r => r.json())
       .then(json => {
         const d = json?.data ?? {};
-        if (d.isVerified)         { setState('ok'); return; }
+        if (d.isVerified) {
+          // Verified — check if they have an active subscription
+          // If not, redirect them to subscription page first
+          fetch(`${API_URL}/subscriptions/provider/status`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(r => r.json())
+            .then(subJson => {
+              const hasSub = subJson?.data?.hasActiveSubscription;
+              if (!hasSub && !location.pathname.includes('/subscription') && !location.pathname.includes('/profile')) {
+                // First time verified — go to subscription
+                setState('ok');
+                navigate(`/${role.replace('-', '-')}/subscription`, { replace: true });
+              } else {
+                setState('ok');
+              }
+            })
+            .catch(() => setState('ok'));
+          return;
+        }
         if (d.profileSubmitted)   { setState('submitted'); return; }
         if (d.profileComplete)    { setState('pending'); return; }
         setState('incomplete');
@@ -186,16 +203,45 @@ const OnboardingGate: React.FC<Props> = ({
         </p>
 
         <div className="p-4 bg-amber-50 border border-amber-100 rounded-xl mb-5">
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-2 mb-3">
             <div className="w-2 h-2 bg-amber-500 rounded-full animate-pulse" />
             <p className="text-sm font-semibold text-amber-800">Pending Admin Verification</p>
           </div>
+          <p className="text-xs text-amber-700">
+            Once approved you will be redirected to choose a subscription plan to unlock full access.
+          </p>
         </div>
 
-        <button onClick={() => navigate(profilePath)}
-          className="px-6 py-2.5 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 text-sm transition-all">
-          View My Profile
-        </button>
+        {/* What happens next */}
+        <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl mb-5 text-left">
+          <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">What happens after approval:</p>
+          <div className="space-y-2">
+            {[
+              { n: '1', t: 'Admin reviews your profile and documents' },
+              { n: '2', t: 'You receive an email confirmation' },
+              { n: '3', t: 'You choose a subscription plan' },
+              { n: '4', t: 'Full platform access is unlocked' },
+            ].map(s => (
+              <div key={s.n} className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center text-xs font-bold flex-shrink-0">{s.n}</div>
+                <p className="text-xs text-blue-800">{s.t}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex gap-3 justify-center">
+          <button
+            onClick={() => { setState('loading'); }}
+            className="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-sm font-semibold transition-all"
+          >
+            🔄 Check Status
+          </button>
+          <button onClick={() => navigate(profilePath)}
+            className="px-5 py-2.5 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 text-sm transition-all">
+            View My Profile
+          </button>
+        </div>
       </div>
     </div>
   );

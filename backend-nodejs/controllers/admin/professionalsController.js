@@ -517,11 +517,42 @@ exports.verifyProfessional = async (req, res) => {
         await professional.save();
 
         // Sync to User model so dashboard badge updates
-        await User.findByIdAndUpdate(professional.user, {
+        const userRecord = await User.findByIdAndUpdate(professional.user, {
             isVerified: true,
             verificationStatus: 'verified',
             status: 'active'
-        });
+        }, { new: true });
+
+        // Send approval email to the professional
+        const { sendEmail } = require('../../services/emailService');
+        const FRONTEND_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        sendEmail({
+            to:      userRecord?.email,
+            subject: 'Your professional profile has been verified!',
+            html: `<div style="font-family:sans-serif;max-width:560px;margin:auto;padding:32px 24px;background:#fff;border-radius:12px;border:1px solid #e5e7eb;">
+                <h2 style="color:#16a34a;">Profile Approved! ✅</h2>
+                <p>Hi ${userRecord?.firstName || 'Professional'},</p>
+                <p>Congratulations! Your professional profile on <strong>Health Market Arena</strong> has been reviewed and approved.</p>
+                <p>You can now choose a subscription plan and start using the platform.</p>
+                <a href="${FRONTEND_URL}/professional/subscription"
+                   style="display:inline-block;background:#2563EB;color:#fff;text-decoration:none;padding:12px 32px;border-radius:8px;font-weight:700;font-size:15px;margin-top:16px;">
+                   Choose Your Plan →
+                </a>
+                <p style="margin-top:24px;font-size:13px;color:#9CA3AF;">Health Market Arena</p>
+            </div>`,
+            text: `Hi ${userRecord?.firstName}, your profile has been approved! Visit ${FRONTEND_URL}/professional/subscription to choose a plan.`,
+        }).catch(err => console.error('Approval email failed:', err.message));
+
+        // Also send a notification
+        const Notification = require('../../models/Notification');
+        await Notification.create({
+            user:    professional.user,
+            title:   'Profile Approved!',
+            message: 'Your professional profile has been verified. Choose a subscription plan to get started.',
+            type:    'general',
+            data:    { redirectTo: '/professional/subscription' },
+            isRead:  false,
+        }).catch(() => {});
 
         res.json({ statuscode: 0, status: 'success', message: 'Professional verified successfully' });
 
