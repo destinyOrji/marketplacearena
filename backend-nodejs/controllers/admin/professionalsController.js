@@ -169,9 +169,10 @@ exports.getProfessionalById = async (req, res) => {
             state: professional.state,
             country: professional.country,
             // Documents
-            licenseDocument: professional.licenseDocument || null,
-            resumeFile: professional.resumeFile || null,
-            profilePicture: professional.profilePicture || null,
+            licenseDocument:  professional.licenseDocument  || null,
+            identityDocument: professional.identityDocument || null,
+            resumeFile:       professional.resumeFile       || null,
+            profilePicture:   professional.profilePicture   || null,
             isVerified: professional.isVerified,
             verificationDate: professional.verificationDate,
             isAvailable: professional.isAvailable,

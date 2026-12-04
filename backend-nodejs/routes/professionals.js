@@ -15,12 +15,12 @@ const BlockedDate = require('../models/BlockedDate');
 // Configure multer for file uploads
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        const uploadDir = path.join(__dirname, '../uploads/services');
-        // Create directory if it doesn't exist
+        const uploadDir = path.join(__dirname, '../uploads/professionals');
         if (!fs.existsSync(uploadDir)) {
             fs.mkdirSync(uploadDir, { recursive: true });
         }
         cb(null, uploadDir);
+    },
     },
     filename: function (req, file, cb) {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
@@ -189,7 +189,11 @@ router.get('/profile', protect, async (req, res) => {
             totalReviews: professional.totalReviews,
             reviewCount: professional.totalReviews,
             profilePicture: professional.profilePicture,
-            completionPercentage: completionPercentage, // Add calculated completion percentage
+            // Documents — always return so frontend can restore existingDocs state on refresh
+            licenseDocument:  professional.licenseDocument  || null,
+            identityDocument: professional.identityDocument || null,
+            resumeFile:       professional.resumeFile       || null,
+            completionPercentage: completionPercentage,
             createdAt: professional.createdAt,
             updatedAt: professional.updatedAt
         };
@@ -219,6 +223,14 @@ router.put('/profile/update', protect, async (req, res) => {
                 updateData[field] = req.body[field];
             }
         });
+
+        // Ensure numeric fields are stored as numbers
+        if (updateData.consultationFee !== undefined) {
+            updateData.consultationFee = parseFloat(updateData.consultationFee) || 0;
+        }
+        if (updateData.yearsOfExperience !== undefined) {
+            updateData.yearsOfExperience = parseInt(updateData.yearsOfExperience) || 0;
+        }
 
         // ── Normalise array fields ──────────────────────────────────────────
         // The frontend sends plain strings; the model stores objects.
@@ -318,13 +330,23 @@ router.post('/upload-photo', protect, upload.single('photo'), async (req, res) =
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No file uploaded' });
         }
-        
-        const photoUrl = `/uploads/services/${req.file.filename}`;
-        
-        res.json({ 
-            success: true, 
+
+        const photoUrl = `/uploads/professionals/${req.file.filename}`;
+
+        // Save to Professional model
+        await Professional.findOneAndUpdate(
+            { user: req.user._id },
+            { $set: { profilePicture: photoUrl } }
+        );
+
+        // Also update User model if it stores a photo
+        const User = require('../models/User');
+        await User.findByIdAndUpdate(req.user._id, { $set: { profilePicture: photoUrl } }).catch(() => {});
+
+        res.json({
+            success: true,
             data: { photoUrl },
-            message: 'Photo uploaded successfully' 
+            message: 'Photo uploaded successfully'
         });
     } catch (error) {
         console.error('Error uploading photo:', error);
@@ -339,7 +361,7 @@ router.post('/documents/upload', protect, upload.single('document'), async (req,
             return res.status(400).json({ success: false, message: 'No file uploaded' });
         }
 
-        const documentUrl  = `/uploads/services/${req.file.filename}`;
+        const documentUrl  = `/uploads/professionals/${req.file.filename}`;
         const documentType = req.body.documentType; // e.g. 'licenseDocument', 'identityDocument', 'certifications'
 
         // Allowed document fields on the Professional model

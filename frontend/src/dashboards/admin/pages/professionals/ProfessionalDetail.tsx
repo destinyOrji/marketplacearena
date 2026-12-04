@@ -143,9 +143,10 @@ const ProfessionalDetail: React.FC = () => {
 
   // Collect all documents
   const docs: { url: string; label: string; tag: string }[] = [];
-  if (professional.profilePicture)  docs.push({ url: professional.profilePicture,  label: 'Profile Photo',                                       tag: 'Photo'       });
-  if (professional.resumeFile)      docs.push({ url: professional.resumeFile,      label: docLabel(professional.resumeFile, 'Resume / CV'),        tag: 'Resume'      });
-  if (professional.licenseDocument) docs.push({ url: professional.licenseDocument, label: docLabel(professional.licenseDocument, 'Medical License'), tag: 'License'   });
+  if (professional.profilePicture)   docs.push({ url: professional.profilePicture,   label: 'Profile Photo',                                            tag: 'Photo'    });
+  if (professional.licenseDocument)  docs.push({ url: professional.licenseDocument,  label: docLabel(professional.licenseDocument, 'Medical License'),  tag: 'License'  });
+  if (professional.identityDocument) docs.push({ url: professional.identityDocument, label: docLabel(professional.identityDocument, 'Government ID'),   tag: 'ID'       });
+  if (professional.resumeFile)       docs.push({ url: professional.resumeFile,       label: docLabel(professional.resumeFile, 'Resume / CV'),           tag: 'Resume'   });
   if (Array.isArray(professional.certifications)) {
     professional.certifications.forEach((c: any, i: number) => {
       if (c.certificateUrl) docs.push({ url: c.certificateUrl, label: c.name || `Certificate ${i + 1}`, tag: 'Certificate' });
