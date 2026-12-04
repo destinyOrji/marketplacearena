@@ -99,9 +99,7 @@ const NotificationsPage = lazy(() => import('./pages/Notifications'));
 
 const AllSubscriptionsPage = lazy(() => import('./pages/subscriptions/AllSubscriptions'));
 
-// Staff
 const AllStaffPage = lazy(() => import('./pages/staff/AllStaff'));
-const AllSubscriptionsPage = lazy(() => import('./pages/subscriptions/AllSubscriptions'));
 
 const BlogManagementPage = lazy(() => import('./pages/BlogManagement'));
 const BlogEditorPage = lazy(() => import('./pages/BlogEditor'));
