@@ -312,6 +312,8 @@ router.post('/submit-for-review', protect, async (req, res) => {
     }
 });
 
+// Upload photo
+router.post('/upload-photo', protect, upload.single('photo'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No file uploaded' });
