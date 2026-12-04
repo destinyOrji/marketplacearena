@@ -21,7 +21,6 @@ const storage = multer.diskStorage({
         }
         cb(null, uploadDir);
     },
-    },
     filename: function (req, file, cb) {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
         cb(null, 'service-' + uniqueSuffix + path.extname(file.originalname));
