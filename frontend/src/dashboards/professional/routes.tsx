@@ -1,8 +1,9 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './components/DashboardLayout';
 import SubscriptionGuard from './components/SubscriptionGuard';
 import FeatureGuard from './components/FeatureGuard';
+import AppLoader, { MinSuspense } from '../../../components/AppLoader';
 
 const DashboardHome        = lazy(() => import('./pages/DashboardHome'));
 const ProfileOnboarding    = lazy(() => import('./pages/ProfileOnboarding'));
@@ -20,12 +21,6 @@ const PatientRecords       = lazy(() => import('./pages/PatientRecords'));
 const VideoCall            = lazy(() => import('./pages/VideoCall'));
 const Subscription         = lazy(() => import('./pages/Subscription'));
 
-const LoadingFallback = () => (
-  <div className="flex items-center justify-center h-screen bg-gray-50">
-    <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent" />
-  </div>
-);
-
 const Feat: React.FC<{ feature: string; name: string; children: React.ReactNode }> = ({ feature, name, children }) => (
   <SubscriptionGuard>
     <FeatureGuard feature={feature} featureName={name}>
@@ -36,7 +31,7 @@ const Feat: React.FC<{ feature: string; name: string; children: React.ReactNode 
 
 const ProfessionalRoutes: React.FC = () => {
   return (
-    <Suspense fallback={<LoadingFallback />}>
+    <MinSuspense>
       <Routes>
         <Route path="/" element={<Navigate to="/professional/dashboard" replace />} />
         <Route element={<DashboardLayout />}>
@@ -58,7 +53,7 @@ const ProfessionalRoutes: React.FC = () => {
         <Route path="/video-call/:appointmentId" element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
         <Route path="*" element={<Navigate to="/professional/dashboard" replace />} />
       </Routes>
-    </Suspense>
+    </MinSuspense>
   );
 };
 

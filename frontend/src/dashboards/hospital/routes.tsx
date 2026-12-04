@@ -1,7 +1,5 @@
 /**
- * Hospital Dashboard Routes
- */
-import React, { Suspense } from 'react';
+import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { HospitalProvider } from './contexts/HospitalContext';
 import AuthWrapper from './components/AuthWrapper';
@@ -21,19 +19,13 @@ import Notifications from './pages/Notifications';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
 import StaffManagement from './pages/StaffManagement';
-
-// Loading component
-const LoadingFallback = () => (
-  <div className="flex items-center justify-center h-screen">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-  </div>
-);
+import { MinSuspense } from '../../components/AppLoader';
 
 const HospitalRoutes: React.FC = () => {
   return (
     <AuthWrapper>
       <HospitalProvider>
-        <Suspense fallback={<LoadingFallback />}>
+        <MinSuspense>
           <Routes>
             <Route path="/" element={<Navigate to="/hospital/dashboard" replace />} />
             <Route element={<DashboardLayout />}>
@@ -56,7 +48,7 @@ const HospitalRoutes: React.FC = () => {
             </Route>
             <Route path="*" element={<Navigate to="/hospital/dashboard" replace />} />
           </Routes>
-        </Suspense>
+        </MinSuspense>
       </HospitalProvider>
     </AuthWrapper>
   );

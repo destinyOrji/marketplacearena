@@ -7,6 +7,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { AdminAuthProvider } from './contexts/AdminAuthContext';
 import { ProtectedRoute, DashboardLayout } from './components';
 import AdminLogin from './pages/Login';
+import { MinSuspense } from '../../components/AppLoader';
 
 // Lazy load pages for code splitting
 const OverviewPage = lazy(() => import('./pages/Overview'));
@@ -100,14 +101,15 @@ const AllSubscriptionsPage = lazy(() => import('./pages/subscriptions/AllSubscri
 
 // Staff
 const AllStaffPage = lazy(() => import('./pages/staff/AllStaff'));
+const AllSubscriptionsPage = lazy(() => import('./pages/subscriptions/AllSubscriptions'));
 
-// Blog management pages
 const BlogManagementPage = lazy(() => import('./pages/BlogManagement'));
 const BlogEditorPage = lazy(() => import('./pages/BlogEditor'));
 
 const AdminRoutes: React.FC = () => {
   return (
     <AdminAuthProvider>
+      <MinSuspense>
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<AdminLogin />} />
@@ -213,6 +215,7 @@ const AdminRoutes: React.FC = () => {
           }
         />
       </Routes>
+      </MinSuspense>
     </AdminAuthProvider>
   );
 };
