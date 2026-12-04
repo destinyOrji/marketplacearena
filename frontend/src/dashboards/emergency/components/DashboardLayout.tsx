@@ -6,6 +6,7 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import ErrorBoundary from './ErrorBoundary';
 import IncomingCallBanner from '../../../components/IncomingCallBanner';
+import OnboardingGate from '../../../components/OnboardingGate';
 import { EmergencyProvider } from '../types';
 import { profileApi, availabilityApi } from '../services/api';
 import websocketService from '../services/websocket';
@@ -88,7 +89,15 @@ const DashboardLayout: React.FC = () => {
             }
           >
             <ErrorBoundary>
-              <Outlet />
+              <OnboardingGate
+                role="ambulance"
+                profilePath="/ambulance/profile"
+                submitEndpoint="/ambulance/submit-for-review"
+                statusEndpoint="/ambulance/verification-status"
+                tokenKey="ambulanceToken"
+              >
+                <Outlet />
+              </OnboardingGate>
             </ErrorBoundary>
           </React.Suspense>
         </main>

@@ -18,6 +18,7 @@ import {
 } from 'react-icons/fi';
 import { useHospital } from '../contexts/HospitalContext';
 import IncomingCallBanner from '../../../components/IncomingCallBanner';
+import OnboardingGate from '../../../components/OnboardingGate';
 
 interface DashboardLayoutProps {
   children?: ReactNode;
@@ -426,7 +427,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         {/* Page content */}
         <main className="py-6">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            {children ?? <Outlet />}
+            <OnboardingGate
+              role="hospital"
+              profilePath="/hospital/profile"
+              submitEndpoint="/hospitals/submit-for-review"
+              statusEndpoint="/hospitals/verification-status"
+              tokenKey="hospitalToken"
+            >
+              {children ?? <Outlet />}
+            </OnboardingGate>
           </div>
         </main>
       </div>

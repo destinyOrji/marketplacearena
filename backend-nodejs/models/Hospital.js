@@ -100,6 +100,8 @@ const hospitalSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    profileSubmitted: { type: Boolean, default: false },
+    submittedAt:      Date,
     verificationDate: Date,
     verifiedBy: {
         type: mongoose.Schema.Types.ObjectId,

@@ -95,6 +95,41 @@ router.get('/profile', protect, async (req, res) => {
     }
 });
 
+// Get hospital verification status
+router.get('/verification-status', protect, async (req, res) => {
+    try {
+        const h = await Hospital.findOne({ user: req.user._id }).select('isVerified profileSubmitted submittedAt hospitalName hospitalType phone');
+        const profileComplete = !!(h?.hospitalName && h?.hospitalType && h?.phone);
+        res.json({ success: true, data: { isVerified: h?.isVerified || false, profileSubmitted: h?.profileSubmitted || false, profileComplete, submittedAt: h?.submittedAt || null } });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
+// Submit hospital profile for admin review
+router.post('/submit-for-review', protect, async (req, res) => {
+    try {
+        const hospital = await Hospital.findOne({ user: req.user._id });
+        if (!hospital) return res.status(404).json({ success: false, message: 'Profile not found' });
+        if (hospital.isVerified) return res.json({ success: true, message: 'Already verified' });
+
+        const missing = [];
+        if (!hospital.hospitalName)  missing.push('Hospital Name');
+        if (!hospital.hospitalType)  missing.push('Hospital Type');
+        if (!hospital.phone)         missing.push('Phone Number');
+        if (missing.length) return res.status(400).json({ success: false, message: `Complete profile first: ${missing.join(', ')}` });
+
+        await Hospital.findOneAndUpdate({ user: req.user._id }, { profileSubmitted: true, submittedAt: new Date() });
+
+        const User = require('../models/User');
+        const Notification = require('../models/Notification');
+        const admins = await User.find({ role: { $in: ['admin','super_admin'] } }).select('_id');
+        const u = await User.findById(req.user._id).select('firstName lastName');
+        for (const a of admins) {
+            await Notification.create({ user: a._id, title: 'Hospital Profile Submitted', message: `${u?.firstName} ${u?.lastName} submitted their hospital profile for verification.`, type: 'general', isRead: false }).catch(() => {});
+        }
+        res.json({ success: true, message: 'Profile submitted for review. You will be notified once verified.' });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
 // Upload profile picture
 router.post('/upload-photo', protect, upload.single('photo'), async (req, res) => {
     try {

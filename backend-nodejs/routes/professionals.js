@@ -254,8 +254,64 @@ router.put('/profile/update', protect, async (req, res) => {
     }
 });
 
-// Upload photo
-router.post('/upload-photo', protect, upload.single('photo'), async (req, res) => {
+// Get verification status
+router.get('/verification-status', protect, async (req, res) => {
+    try {
+        const p = await Professional.findOne({ user: req.user._id }).select('isVerified profileSubmitted submittedAt phone licenseNumber specialization professionalType');
+        const profileComplete = !!(p?.phone && p?.licenseNumber && p?.specialization && p?.professionalType);
+        res.json({ success: true, data: {
+            isVerified:       p?.isVerified || false,
+            profileSubmitted: p?.profileSubmitted || false,
+            profileComplete,
+            submittedAt:      p?.submittedAt || null,
+        }});
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
+// Submit profile for admin review
+router.post('/submit-for-review', protect, async (req, res) => {
+    try {
+        const professional = await Professional.findOne({ user: req.user._id });
+        if (!professional) return res.status(404).json({ success: false, message: 'Profile not found' });
+        if (professional.isVerified) return res.json({ success: true, message: 'Already verified' });
+
+        // Basic completeness check
+        const missing = [];
+        if (!professional.professionalType) missing.push('Professional Type');
+        if (!professional.licenseNumber)    missing.push('License Number');
+        if (!professional.specialization)   missing.push('Specialization');
+        if (!professional.phone)            missing.push('Phone Number');
+        if (missing.length) {
+            return res.status(400).json({ success: false, message: `Please complete your profile first: ${missing.join(', ')}` });
+        }
+
+        await Professional.findOneAndUpdate({ user: req.user._id }, {
+            profileSubmitted: true,
+            submittedAt: new Date(),
+        });
+
+        // Notify admins via notification
+        const Notification = require('../models/Notification');
+        const User = require('../models/User');
+        const admins = await User.find({ role: { $in: ['admin', 'super_admin'] } }).select('_id');
+        const user = await User.findById(req.user._id).select('firstName lastName');
+        for (const admin of admins) {
+            await Notification.create({
+                user:    admin._id,
+                title:   'Professional Profile Submitted for Review',
+                message: `${user?.firstName} ${user?.lastName} has submitted their professional profile for verification.`,
+                type:    'general',
+                data:    { professionalId: professional._id, userId: req.user._id },
+                isRead:  false,
+            }).catch(() => {});
+        }
+
+        res.json({ success: true, message: 'Profile submitted for review. You will be notified once verified.' });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No file uploaded' });

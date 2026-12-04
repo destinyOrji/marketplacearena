@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotifications } from '../contexts/NotificationContext';
 import IncomingCallBanner from '../../../components/IncomingCallBanner';
+import OnboardingGate from '../../../components/OnboardingGate';
 
 const DashboardLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -225,7 +226,15 @@ const DashboardLayout: React.FC = () => {
         {/* Page content */}
         <main className="p-4 md:p-6">
           <div className="max-w-7xl mx-auto">
-            <Outlet />
+            <OnboardingGate
+              role="gym-physio"
+              profilePath="/gym-physio/settings"
+              submitEndpoint="/gym-physio/submit-for-review"
+              statusEndpoint="/gym-physio/verification-status"
+              tokenKey="gymPhysioToken"
+            >
+              <Outlet />
+            </OnboardingGate>
           </div>
         </main>
       </div>

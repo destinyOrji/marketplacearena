@@ -5,6 +5,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import ErrorBoundary from './ErrorBoundary';
 import IncomingCallBanner from '../../../components/IncomingCallBanner';
+import OnboardingGate from '../../../components/OnboardingGate';
 import { SubscriptionProvider } from '../contexts/SubscriptionContext';
 
 interface DashboardLayoutProps {
@@ -30,7 +31,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           <main className="p-4 md:p-6 lg:p-8">
             <div className="max-w-7xl mx-auto">
               <ErrorBoundary>
-                {children || <Outlet />}
+                <OnboardingGate
+                  role="professional"
+                  profilePath="/professional/profile"
+                  submitEndpoint="/professionals/submit-for-review"
+                  statusEndpoint="/professionals/verification-status"
+                  tokenKey="professionalToken"
+                >
+                  {children || <Outlet />}
+                </OnboardingGate>
               </ErrorBoundary>
             </div>
           </main>

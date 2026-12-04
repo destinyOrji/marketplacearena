@@ -206,6 +206,44 @@ router.put('/profile/update', protect, async (req, res) => {
     }
 });
 
+// Get gym/physio verification status
+router.get('/verification-status', protect, async (req, res) => {
+    try {
+        const GymPhysio = require('../models/GymPhysio');
+        const g = await GymPhysio.findOne({ user: req.user._id }).select('isVerified profileSubmitted submittedAt businessName businessType phone licenseNumber');
+        const profileComplete = !!(g?.businessName && g?.businessType && g?.phone && g?.licenseNumber);
+        res.json({ success: true, data: { isVerified: g?.isVerified || false, profileSubmitted: g?.profileSubmitted || false, profileComplete, submittedAt: g?.submittedAt || null } });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
+// Submit gym/physio profile for admin review
+router.post('/submit-for-review', protect, async (req, res) => {
+    try {
+        const GymPhysio = require('../models/GymPhysio');
+        const gym = await GymPhysio.findOne({ user: req.user._id });
+        if (!gym) return res.status(404).json({ success: false, message: 'Profile not found' });
+        if (gym.isVerified) return res.json({ success: true, message: 'Already verified' });
+
+        const missing = [];
+        if (!gym.businessName)    missing.push('Business Name');
+        if (!gym.businessType)    missing.push('Business Type');
+        if (!gym.phone)           missing.push('Phone Number');
+        if (!gym.licenseNumber)   missing.push('License Number');
+        if (missing.length) return res.status(400).json({ success: false, message: `Complete profile first: ${missing.join(', ')}` });
+
+        await GymPhysio.findOneAndUpdate({ user: req.user._id }, { profileSubmitted: true, submittedAt: new Date() });
+
+        const User = require('../models/User');
+        const Notification = require('../models/Notification');
+        const admins = await User.find({ role: { $in: ['admin','super_admin'] } }).select('_id');
+        const u = await User.findById(req.user._id).select('firstName lastName');
+        for (const a of admins) {
+            await Notification.create({ user: a._id, title: 'Gym/Physio Profile Submitted', message: `${u?.firstName} ${u?.lastName} submitted their gym/physio profile for verification.`, type: 'general', isRead: false }).catch(() => {});
+        }
+        res.json({ success: true, message: 'Profile submitted for review. You will be notified once verified.' });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
 // Upload photo
 router.post('/upload-photo', protect, upload.single('photo'), async (req, res) => {
     try {

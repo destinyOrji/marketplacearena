@@ -120,6 +120,42 @@ router.get('/profile', protect, async (req, res) => {
     }
 });
 
+// Get ambulance verification status
+router.get('/verification-status', protect, async (req, res) => {
+    try {
+        const a = await Ambulance.findOne({ user: req.user._id }).select('isVerified profileSubmitted submittedAt serviceName serviceType phone emergencyNumber');
+        const profileComplete = !!(a?.serviceName && a?.serviceType && a?.phone && a?.emergencyNumber);
+        res.json({ success: true, data: { isVerified: a?.isVerified || false, profileSubmitted: a?.profileSubmitted || false, profileComplete, submittedAt: a?.submittedAt || null } });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
+// Submit ambulance profile for admin review
+router.post('/submit-for-review', protect, async (req, res) => {
+    try {
+        const ambulance = await Ambulance.findOne({ user: req.user._id });
+        if (!ambulance) return res.status(404).json({ success: false, message: 'Profile not found' });
+        if (ambulance.isVerified) return res.json({ success: true, message: 'Already verified' });
+
+        const missing = [];
+        if (!ambulance.serviceName)    missing.push('Service Name');
+        if (!ambulance.serviceType)    missing.push('Service Type');
+        if (!ambulance.phone)          missing.push('Phone Number');
+        if (!ambulance.emergencyNumber)missing.push('Emergency Number');
+        if (missing.length) return res.status(400).json({ success: false, message: `Complete profile first: ${missing.join(', ')}` });
+
+        await Ambulance.findOneAndUpdate({ user: req.user._id }, { profileSubmitted: true, submittedAt: new Date() });
+
+        const User = require('../models/User');
+        const Notification = require('../models/Notification');
+        const admins = await User.find({ role: { $in: ['admin','super_admin'] } }).select('_id');
+        const u = await User.findById(req.user._id).select('firstName lastName');
+        for (const a of admins) {
+            await Notification.create({ user: a._id, title: 'Ambulance Profile Submitted', message: `${u?.firstName} ${u?.lastName} submitted their ambulance profile for verification.`, type: 'general', isRead: false }).catch(() => {});
+        }
+        res.json({ success: true, message: 'Profile submitted for review. You will be notified once verified.' });
+    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
 // Upload profile picture
 router.post('/upload-photo', protect, upload.single('photo'), async (req, res) => {
     try {
