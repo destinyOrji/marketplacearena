@@ -413,6 +413,7 @@ const ProfileOnboarding: React.FC = () => {
           {activeTab === 'documents' && (
             <DocumentsTab
               uploadEndpoint="/ambulance/documents/upload"
+              token={localStorage.getItem('emergency_token') || localStorage.getItem('authToken') || ''}
               slots={[
                 { key: 'licenseDocument',   label: 'Ambulance / Service Operating License', required: true,  hint: 'License issued by the relevant transport or health authority' },
                 { key: 'insuranceDocument', label: 'Vehicle / Service Insurance Certificate', required: true, hint: 'Third-party or comprehensive insurance document' },

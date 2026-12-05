@@ -436,6 +436,7 @@ const Settings: React.FC = () => {
           {activeTab === 'documents' && (
             <DocumentsTab
               uploadEndpoint="/gym-physio/documents/upload"
+              token={localStorage.getItem('gymPhysioToken') || localStorage.getItem('authToken') || ''}
               slots={[
                 { key: 'licenseDocument',      label: 'Business License / Practice Certificate', required: true,  hint: 'Issued by relevant regulatory or licensing body' },
                 { key: 'businessRegistration', label: 'Business Registration Certificate',       required: true,  hint: 'CAC registration or equivalent' },
