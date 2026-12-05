@@ -91,9 +91,11 @@ router.get('/profile', protect, async (req, res) => {
             is_active: ambulance.isAvailable,
             is_online: ambulance.isAvailable,
             isAvailable: ambulance.isAvailable,
-            // Documents
-            license_document: ambulance.licenseDocument,
-            insurance_document: ambulance.insuranceDocument,
+            // Documents — both camelCase and snake_case for compatibility
+            licenseDocument:   ambulance.licenseDocument   || null,
+            insuranceDocument: ambulance.insuranceDocument || null,
+            license_document:   ambulance.licenseDocument   || null,
+            insurance_document: ambulance.insuranceDocument || null,
             // Stats
             averageRating: ambulance.averageRating,
             totalReviews: ambulance.totalReviews,

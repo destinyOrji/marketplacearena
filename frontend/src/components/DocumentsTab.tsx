@@ -59,6 +59,7 @@ const DocumentsTab: React.FC<Props> = ({
     localStorage.getItem('hospitalToken') ||
     localStorage.getItem('gymPhysioToken') ||
     localStorage.getItem('ambulanceToken') ||
+    localStorage.getItem('emergency_token') ||
     localStorage.getItem('authToken') ||
     '';
 

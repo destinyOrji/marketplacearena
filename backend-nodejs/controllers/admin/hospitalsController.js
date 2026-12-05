@@ -81,10 +81,19 @@ exports.getHospitalById = async (req, res) => {
             });
         }
 
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const makeUrl = (p) => p ? (p.startsWith('http') ? p : `${BASE_URL}${p}`) : null;
+
         res.json({
             statuscode: 0,
             status: 'success',
-            data: hospital
+            data: {
+                ...hospital.toObject(),
+                // Ensure document URLs are absolute
+                licenseDocument:         makeUrl(hospital.licenseDocument),
+                registrationCertificate: makeUrl(hospital.registrationCertificate),
+                accreditationDocument:   makeUrl(hospital.accreditationDocument),
+            }
         });
 
     } catch (error) {
