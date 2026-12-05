@@ -23,9 +23,20 @@ interface Props {
   children:        React.ReactNode;
 }
 
+// Pages always accessible regardless of profile/verification status
+// NOTE: /dashboard is NOT exempt — we show the onboarding wall there too
+// NOTE: /subscription is NOT exempt — user must be verified before subscribing
 const ALWAYS_EXEMPT = [
-  '/profile', '/settings', '/notifications', '/subscription',
-  '/dashboard', '/login', '/register',
+  '/profile',
+  '/settings',
+  '/notifications',
+  '/login',
+  '/register',
+];
+
+// After verified, subscription page becomes accessible
+const VERIFIED_EXEMPT = [
+  '/subscription',
 ];
 
 const OnboardingGate: React.FC<Props> = ({
@@ -53,17 +64,21 @@ const OnboardingGate: React.FC<Props> = ({
       .then(r => r.json())
       .then(json => {
         const d = json?.data ?? {};
+
+        // Verified users can also access subscription page
+        const isVerifiedExempt = d.isVerified &&
+          VERIFIED_EXEMPT.some(p => location.pathname.includes(p));
+
         if (d.isVerified) {
+          if (isVerifiedExempt) { setState('ok'); return; }
           // Verified — check if they have an active subscription
-          // If not, redirect them to subscription page first
           fetch(`${API_URL}/subscriptions/provider/status`, { headers: { Authorization: `Bearer ${token}` } })
             .then(r => r.json())
             .then(subJson => {
               const hasSub = subJson?.data?.hasActiveSubscription;
               if (!hasSub && !location.pathname.includes('/subscription') && !location.pathname.includes('/profile')) {
-                // First time verified — go to subscription
                 setState('ok');
-                navigate(`/${role.replace('-', '-')}/subscription`, { replace: true });
+                navigate(`/${role}/subscription`, { replace: true });
               } else {
                 setState('ok');
               }
@@ -72,10 +87,10 @@ const OnboardingGate: React.FC<Props> = ({
           return;
         }
         if (d.profileSubmitted)   { setState('submitted'); return; }
-        if (d.profileComplete)    { setState('pending'); return; }
+        if (d.profileComplete)    { setState('pending');   return; }
         setState('incomplete');
       })
-      .catch(() => setState('ok')); // fail open
+      .catch(() => setState('ok'));
   }, [location.pathname, isExempt, role, statusEndpoint]);
 
   const handleSubmit = async () => {
@@ -112,40 +127,47 @@ const OnboardingGate: React.FC<Props> = ({
   if (state === 'incomplete') return (
     <div className="flex items-center justify-center min-h-[70vh] p-6 bg-gray-50">
       <div className="max-w-lg w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+
         <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-5">
           <svg className="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
         </div>
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Complete Your Profile</h2>
-        <p className="text-gray-500 text-sm mb-6">
-          Before you can use the platform, you need to complete your profile and submit it for admin review.
-        </p>
-        {message && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{message}</div>
-        )}
-        <div className="space-y-3">
-          <button onClick={() => navigate(profilePath)}
-            className="w-full px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 active:scale-95 transition-all shadow-md">
-            Complete My Profile
-          </button>
-        </div>
 
-        <div className="mt-6 p-4 bg-gray-50 rounded-xl text-left space-y-2">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Required steps</p>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">Welcome! Let's get you set up</h2>
+        <p className="text-gray-500 text-sm mb-6">
+          Complete these steps to unlock full access to the platform.
+        </p>
+
+        {/* Progress steps */}
+        <div className="mb-6 p-4 bg-gray-50 rounded-xl text-left space-y-3">
           {[
-            { n: 1, t: 'Complete your profile information' },
-            { n: 2, t: 'Upload required documents' },
-            { n: 3, t: 'Submit for admin review' },
-            { n: 4, t: 'Get verified and start using the platform' },
+            { n: 1, t: 'Complete your profile', desc: 'Add your details, specialization, and contact info', done: false, current: true },
+            { n: 2, t: 'Upload required documents', desc: 'License, ID and any required certificates', done: false, current: false },
+            { n: 3, t: 'Submit for admin review', desc: 'Admin will verify your credentials (1-2 business days)', done: false, current: false },
+            { n: 4, t: 'Choose a subscription plan', desc: 'Select a plan to unlock platform features', done: false, current: false },
           ].map(s => (
-            <div key={s.n} className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold flex-shrink-0">{s.n}</div>
-              <p className="text-sm text-gray-600">{s.t}</p>
+            <div key={s.n} className="flex items-start gap-3">
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5 ${
+                s.current ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
+              }`}>{s.n}</div>
+              <div>
+                <p className={`text-sm font-semibold ${s.current ? 'text-blue-700' : 'text-gray-500'}`}>{s.t}</p>
+                <p className="text-xs text-gray-400">{s.desc}</p>
+              </div>
             </div>
           ))}
         </div>
+
+        {message && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{message}</div>
+        )}
+
+        <button onClick={() => navigate(profilePath)}
+          className="w-full px-6 py-3.5 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 active:scale-95 transition-all shadow-md">
+          Start: Complete My Profile →
+        </button>
       </div>
     </div>
   );
@@ -161,22 +183,42 @@ const OnboardingGate: React.FC<Props> = ({
         </div>
         <h2 className="text-xl font-bold text-gray-900 mb-2">Profile Complete!</h2>
         <p className="text-gray-500 text-sm mb-6">
-          Your profile is ready. Submit it for admin review to unlock full access to the platform.
+          Great work! Now submit your profile for admin review to continue.
         </p>
+
+        {/* Progress steps */}
+        <div className="mb-6 p-4 bg-gray-50 rounded-xl text-left space-y-3">
+          {[
+            { n: 1, t: 'Profile completed', done: true, current: false },
+            { n: 2, t: 'Submit for admin review', done: false, current: true },
+            { n: 3, t: 'Wait for admin verification', done: false, current: false },
+            { n: 4, t: 'Choose a subscription plan', done: false, current: false },
+          ].map(s => (
+            <div key={s.n} className="flex items-start gap-3">
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5 ${
+                s.done ? 'bg-green-500 text-white' : s.current ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
+              }`}>
+                {s.done ? '✓' : s.n}
+              </div>
+              <p className={`text-sm font-semibold mt-1 ${s.done ? 'text-green-700' : s.current ? 'text-blue-700' : 'text-gray-400'}`}>
+                {s.t}
+              </p>
+            </div>
+          ))}
+        </div>
+
         {message && (
           <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{message}</div>
         )}
         <div className="space-y-3">
           <button onClick={handleSubmit} disabled={submitting}
-            className="w-full px-6 py-3 bg-green-600 text-white font-semibold rounded-xl hover:bg-green-700 active:scale-95 disabled:opacity-50 transition-all shadow-md flex items-center justify-center gap-2">
+            className="w-full px-6 py-3.5 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 active:scale-95 disabled:opacity-50 transition-all shadow-md flex items-center justify-center gap-2">
             {submitting ? (
               <><div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" /> Submitting…</>
-            ) : (
-              <>Submit Profile for Review</>
-            )}
+            ) : 'Submit for Admin Review →'}
           </button>
           <button onClick={() => navigate(profilePath)}
-            className="w-full px-6 py-3 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 text-sm transition-all">
+            className="w-full px-6 py-2.5 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 text-sm transition-all">
             Edit Profile First
           </button>
         </div>
