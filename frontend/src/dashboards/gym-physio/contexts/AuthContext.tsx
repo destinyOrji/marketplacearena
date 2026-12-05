@@ -105,6 +105,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           if (user.role === 'gym-physio') {
             if (!gymPhysioToken && sharedToken) {
               localStorage.setItem('gymPhysioToken', sharedToken);
+              localStorage.setItem('authToken', sharedToken); // also store as authToken for DocumentsTab
               localStorage.setItem('gymPhysio', userStr);
             }
 

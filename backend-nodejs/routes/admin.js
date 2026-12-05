@@ -30,6 +30,58 @@ router.get('/dashboard/emergency-stats',     adminAuth, checkPermission('dashboa
 router.get('/dashboard/revenue-distribution',adminAuth, checkPermission('dashboard_view'), adminDashboardController.getRevenueDistribution);
 router.get('/dashboard/recent-activities',   adminAuth, checkPermission('dashboard_view'), adminDashboardController.getRecentActivities);
 
+// ─── Platform Settings (admin-controlled config) ──────────────────────────────
+router.get('/settings/system', adminAuth, async (req, res) => {
+    try {
+        const PlatformSettings = require('../models/PlatformSettings');
+        const settings = await PlatformSettings.find();
+        const obj = {};
+        settings.forEach(s => { obj[s.key] = s.value; });
+        // defaults
+        const defaults = {
+            vacancyPostingFee:   5000,
+            commissionRate:      10,
+            platform_name:       'Health Market Arena',
+            support_email:       'support@healthmarketarena.com',
+            support_phone:       '',
+            maintenance_mode:    false,
+            registration_enabled: true,
+        };
+        res.json({ statuscode: 0, status: 'success', data: { ...defaults, ...obj } });
+    } catch (err) { res.status(500).json({ statuscode: 1, status: 'error', message: err.message }); }
+});
+
+router.put('/settings/system', adminAuth, checkPermission('settings_edit'), async (req, res) => {
+    try {
+        const PlatformSettings = require('../models/PlatformSettings');
+        const updates = req.body;
+        for (const [key, value] of Object.entries(updates)) {
+            await PlatformSettings.findOneAndUpdate(
+                { key },
+                { key, value, updatedBy: req.user._id },
+                { upsert: true, new: true }
+            );
+        }
+        res.json({ statuscode: 0, status: 'success', message: 'Settings saved successfully' });
+    } catch (err) { res.status(500).json({ statuscode: 1, status: 'error', message: err.message }); }
+});
+
+// Public endpoint — returns pricing config for hospital vacancy form
+router.get('/settings/pricing', async (req, res) => {
+    try {
+        const PlatformSettings = require('../models/PlatformSettings');
+        const feeSetting = await PlatformSettings.findOne({ key: 'vacancyPostingFee' });
+        const commSetting = await PlatformSettings.findOne({ key: 'commissionRate' });
+        res.json({
+            statuscode: 0, status: 'success',
+            data: {
+                vacancyPostingFee: feeSetting?.value ?? 5000,
+                commissionRate:    commSetting?.value ?? 10,
+            }
+        });
+    } catch (err) { res.status(500).json({ statuscode: 1, status: 'error', message: err.message }); }
+});
+
 // ─── Subscriptions (all platform subscriptions) ──────────────────────────────
 router.get('/subscriptions', adminAuth, checkPermission('settings_edit'), async (req, res) => {
     try {

@@ -32,7 +32,14 @@ exports.getGymPhysioById = async (req, res) => {
     try {
         const item = await GymPhysio.findById(req.params.id).populate('user', '-password');
         if (!item) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Not found' });
-        res.json({ statuscode: 0, status: 'success', data: item });
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const makeUrl = (p) => p ? (p.startsWith('http') ? p : `${BASE_URL}${p}`) : null;
+        const obj = item.toObject();
+        res.json({ statuscode: 0, status: 'success', data: {
+            ...obj,
+            licenseDocument:      makeUrl(obj.licenseDocument),
+            businessRegistration: makeUrl(obj.businessRegistration),
+        }});
     } catch (error) {
         res.status(500).json({ statuscode: 1, status: 'error', message: error.message });
     }

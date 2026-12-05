@@ -55,6 +55,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           // Store emergency-specific tokens if using shared tokens
           if (!emergencyToken && token) {
             localStorage.setItem('emergency_token', token);
+            localStorage.setItem('authToken', token); // also store as authToken for DocumentsTab
             if (!storedAmbulance) {
               localStorage.setItem('ambulance', userStr);
             }
@@ -124,6 +125,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       const { token, provider } = await authApi.login(email, password);
       localStorage.setItem('emergency_token', token);
+      localStorage.setItem('authToken', token); // also store as authToken for DocumentsTab
       setAuthState({
         isAuthenticated: true,
         provider,

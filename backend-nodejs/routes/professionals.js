@@ -1081,16 +1081,23 @@ router.get('/payments', protect, async (req, res) => {
             .sort({ updatedAt: -1 })
             .limit(50);
 
-        const data = appointments.map(apt => ({
-            id: apt._id,
-            date: apt.updatedAt || apt.scheduledDate,
-            patient: apt.client?.user ? `${apt.client.user.firstName} ${apt.client.user.lastName}` : 'Patient',
-            service: apt.service?.title || 'Consultation',
-            grossAmount: apt.service?.price || apt.price || 0,
-            platformFee: Math.round((apt.service?.price || apt.price || 0) * 0.1),
-            netAmount: Math.round((apt.service?.price || apt.price || 0) * 0.9),
-            status: 'completed',
-        }));
+        const data = appointments.map(apt => {
+            const gross = apt.consultationFee || apt.service?.price || 0;
+            const fee   = Math.round(gross * 0.1);
+            return {
+                id:          apt._id,
+                date:        apt.scheduledDate || apt.updatedAt,
+                patient:     apt.client?.user
+                    ? `${apt.client.user.firstName} ${apt.client.user.lastName}`.trim()
+                    : 'Patient',
+                service:     apt.service?.title || apt.reasonForVisit || 'Consultation',
+                grossAmount: gross,
+                platformFee: fee,
+                netAmount:   gross - fee,
+                status:      apt.paymentStatus || 'completed',
+                appointmentDate: apt.scheduledDate,
+            };
+        });
 
         res.json({ success: true, data });
     } catch (error) {

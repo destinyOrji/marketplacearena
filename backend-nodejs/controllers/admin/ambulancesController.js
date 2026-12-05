@@ -75,16 +75,21 @@ exports.getProviderById = async (req, res) => {
         const provider = await Ambulance.findById(id).populate('user');
         if (!provider) {
             return res.status(404).json({
-                statuscode: 1,
-                status: 'error',
-                message: 'Ambulance provider not found'
+                statuscode: 1, status: 'error', message: 'Ambulance provider not found'
             });
         }
 
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const makeUrl = (p) => p ? (p.startsWith('http') ? p : `${BASE_URL}${p}`) : null;
+        const obj = provider.toObject();
+
         res.json({
-            statuscode: 0,
-            status: 'success',
-            data: provider
+            statuscode: 0, status: 'success',
+            data: {
+                ...obj,
+                licenseDocument:   makeUrl(obj.licenseDocument),
+                insuranceDocument: makeUrl(obj.insuranceDocument),
+            }
         });
 
     } catch (error) {

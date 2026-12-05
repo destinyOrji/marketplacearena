@@ -35,7 +35,14 @@ const jobApplicationSchema = new mongoose.Schema({
         additionalNotes: String,
         documentsRequired: [String],
         onboardingInstructions: String
-    }
+    },
+    messages: [{
+        from:      { type: String, enum: ['hospital', 'professional'], required: true },
+        senderName: String,
+        body:      { type: String, required: true },
+        createdAt: { type: Date, default: Date.now },
+        read:      { type: Boolean, default: false },
+    }]
 }, { timestamps: true });
 
 // Prevent duplicate applications

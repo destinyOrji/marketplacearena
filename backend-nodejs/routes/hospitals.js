@@ -281,7 +281,13 @@ router.post('/vacancies/pay', protect, async (req, res) => {
         const user = await User.findById(req.user._id);
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-        const fee = amount || 5000; // Default ₦5,000 per vacancy posting
+        const fee = amount || await (async () => {
+            try {
+                const PlatformSettings = require('../models/PlatformSettings');
+                const s = await PlatformSettings.findOne({ key: 'vacancyPostingFee' });
+                return s?.value ?? 5000;
+            } catch { return 5000; }
+        })(); // Dynamic fee from admin settings
         const reference = `VAC-${vacancyId || 'NEW'}-${Date.now()}`;
 
         const paystackResponse = await initializeTransaction(
@@ -349,9 +355,16 @@ router.post('/vacancies/create/', protect, async (req, res) => {
 
         const job = await Job.create(jobData);
 
-        // Initialize payment with Paystack
-        const fee = 5000; // ₦5,000 per vacancy posting
+        // Initialize payment with Paystack - use admin-configured fee
+        const fee = await (async () => {
+            try {
+                const PlatformSettings = require('../models/PlatformSettings');
+                const s = await PlatformSettings.findOne({ key: 'vacancyPostingFee' });
+                return s?.value ?? 5000;
+            } catch { return 5000; }
+        })();
         const reference = `VAC-${job._id}-${Date.now()}`;
+        const FRONTEND_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
 
         const paystackResponse = await initializeTransaction(
             hospital.user.email,
@@ -361,7 +374,8 @@ router.post('/vacancies/create/', protect, async (req, res) => {
                 vacancyId: job._id.toString(), 
                 type: 'vacancy_posting', 
                 hospitalId: hospital._id.toString() 
-            }
+            },
+            `${FRONTEND_URL}/hospital/vacancies/payment/callback?reference=${reference}`
         );
 
         if (!paystackResponse.status) {
@@ -951,6 +965,25 @@ router.put('/applications/:id/accept', protect, async (req, res) => {
             data: application,
             message: 'Application accepted successfully' 
         });
+
+        // ── Auto-add professional as hospital staff (Issue 5) ─────────────────
+        // Do this AFTER responding so it doesn't block
+        try {
+            const Professional = require('../models/Professional');
+            const User = require('../models/User');
+            const hospital = await Hospital.findOne({ user: req.user._id });
+
+            if (hospital && application.professional?._id) {
+                await Professional.findByIdAndUpdate(application.professional._id, {
+                    hospital:           hospital._id,
+                    addedByHospital:    hospital._id,
+                    isHospitalStaff:    true,
+                    hospitalDepartment: application.job?.department || '',
+                });
+            }
+        } catch (staffErr) {
+            console.error('Auto-add staff error (non-fatal):', staffErr.message);
+        }
     } catch (error) {
         console.error('Error accepting application:', error);
         res.status(500).json({ success: false, message: error.message });

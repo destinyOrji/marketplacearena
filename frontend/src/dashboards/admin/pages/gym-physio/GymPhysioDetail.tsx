@@ -243,6 +243,50 @@ const GymPhysioDetail: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Documents */}
+      {(() => {
+        const BASE = (process.env.REACT_APP_API_URL || 'https://healthmarketarena.com/api').replace('/api','');
+        const toUrl = (p: string) => p ? (p.startsWith('http') ? p : `${BASE}${p}`) : null;
+        const docList = [
+          { key: 'licenseDocument',      label: 'Business License / Practice Certificate' },
+          { key: 'businessRegistration', label: 'Business Registration Certificate' },
+        ].map(d => ({ ...d, url: toUrl((provider as any)[d.key]) })).filter(d => d.url);
+        if (!docList.length) return (
+          <div className="bg-white rounded-lg shadow p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Documents</h3>
+            <p className="text-gray-400 text-sm">No documents uploaded yet</p>
+          </div>
+        );
+        return (
+          <div className="bg-white rounded-lg shadow p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {docList.map(doc => {
+                const isImg = /\.(jpe?g|png|gif|webp|svg)(\?.*)?$/i.test(doc.url!);
+                return (
+                  <div key={doc.key} className="border border-gray-200 rounded-xl overflow-hidden">
+                    {isImg ? (
+                      <a href={doc.url!} target="_blank" rel="noopener noreferrer">
+                        <img src={doc.url!} alt={doc.label} className="w-full h-40 object-contain bg-gray-50" />
+                      </a>
+                    ) : (
+                      <div className="w-full h-32 bg-purple-50 flex items-center justify-center text-5xl">📄</div>
+                    )}
+                    <div className="p-3 flex items-center justify-between">
+                      <p className="text-sm font-semibold text-gray-800">{doc.label}</p>
+                      <a href={doc.url!} target="_blank" rel="noopener noreferrer"
+                        className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-semibold rounded-lg hover:bg-blue-100">
+                        {isImg ? 'View' : 'Download'}
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

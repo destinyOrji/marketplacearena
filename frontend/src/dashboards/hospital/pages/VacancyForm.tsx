@@ -3,13 +3,27 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { FiSave, FiX } from 'react-icons/fi';
 import { hospitalApi } from '../services/api';
+import axios from 'axios';
+
+const API_URL = process.env.REACT_APP_API_URL || 'https://healthmarketarena.com/api';
 
 const VacancyForm: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [postingFee, setPostingFee] = useState(5000);
   const isEdit = !!id;
+
+  // Load dynamic posting fee from admin settings
+  React.useEffect(() => {
+    axios.get(`${API_URL}/admin/settings/pricing`)
+      .then(res => {
+        const fee = res.data?.data?.vacancyPostingFee;
+        if (fee) setPostingFee(fee);
+      })
+      .catch(() => {});
+  }, []);
 
   const [form, setForm] = useState({
     jobTitle: '',
@@ -284,7 +298,7 @@ const VacancyForm: React.FC = () => {
               <div>
                 <h4 className="text-sm font-semibold text-blue-900 mb-1">Payment Required</h4>
                 <p className="text-sm text-blue-800">
-                  A one-time posting fee of <strong>₦5,000</strong> is required to publish your vacancy. 
+                  A one-time posting fee of <strong>₦{postingFee.toLocaleString()}</strong> is required to publish your vacancy. 
                   After clicking "Continue to Payment", you'll be redirected to Paystack for secure payment. 
                   Once payment is confirmed, your vacancy will be automatically published and all professionals will be notified.
                 </p>
