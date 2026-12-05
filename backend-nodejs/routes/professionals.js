@@ -746,6 +746,44 @@ router.get('/appointments', protect, async (req, res) => {
     }
 });
 
+// Get single appointment by ID
+router.get('/appointments/:id', protect, async (req, res) => {
+    try {
+        const apt = await Appointment.findById(req.params.id)
+            .populate({ path: 'professional', populate: { path: 'user', select: 'firstName lastName' } })
+            .populate({ path: 'client', populate: { path: 'user', select: 'firstName lastName email' } })
+            .populate('service', 'title category price');
+
+        if (!apt) return res.status(404).json({ success: false, message: 'Appointment not found' });
+
+        const clientUser = apt.client?.user;
+        const patientName = clientUser
+            ? `${clientUser.firstName || ''} ${clientUser.lastName || ''}`.trim()
+            : apt.patientName || 'Patient';
+
+        res.json({
+            success: true,
+            data: {
+                id:              apt._id,
+                _id:             apt._id,
+                appointmentMode: apt.appointmentMode,
+                type:            apt.appointmentMode,
+                status:          apt.status,
+                scheduledDate:   apt.scheduledDate,
+                scheduledTime:   apt.scheduledTime,
+                patientName,
+                clientName:      patientName,
+                patient: { name: patientName, email: clientUser?.email || '' },
+                service: { title: apt.service?.title || '', category: apt.service?.category || '' },
+                reasonForVisit:  apt.reasonForVisit || '',
+                consultationFee: apt.consultationFee || 0,
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 router.put('/appointments/:id/confirm', protect, async (req, res) => {
     try {
         const apt = await Appointment.findByIdAndUpdate(req.params.id, { status: 'confirmed', notes: req.body.notes }, { new: true });

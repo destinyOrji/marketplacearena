@@ -85,9 +85,15 @@ router.post('/room/:appointmentId', protect, async (req, res) => {
             if (otherUserId) {
                 // Determine the other party's dashboard path
                 const otherUser = await User.findById(otherUserId).select('role');
-                const dashPrefix = otherUser?.role === 'patient' || otherUser?.role === 'client'
-                    ? 'patient'
-                    : 'professional';
+                const rolePathMap = {
+                    patient:      'patient',
+                    client:       'patient',
+                    professional: 'professional',
+                    hospital:     'hospital',
+                    ambulance:    'ambulance',
+                    'gym-physio': 'gym-physio',
+                };
+                const dashPrefix = rolePathMap[otherUser?.role] || 'professional';
 
                 await Notification.create({
                     user:    otherUserId,

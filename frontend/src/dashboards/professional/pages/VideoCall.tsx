@@ -28,22 +28,35 @@ const VideoCall: React.FC = () => {
   const [joining,   setJoining]   = useState(false);
   const [started,   setStarted]   = useState(false);
 
-  // ── Load appointment details ─────────────────────────────────────────────
+  // Load appointment by direct ID lookup
   useEffect(() => {
     if (!appointmentId) return;
-    apiClient.get('/professionals/appointments')
-      .then(res => {
-        const list: any[] = res.data?.data ?? res.data ?? [];
-        const apt = list.find((a: any) => (a._id || a.id)?.toString() === appointmentId);
-        if (!apt) throw new Error('Appointment not found');
 
+    // Try direct single appointment fetch first
+    apiClient.get(`/professionals/appointments/${appointmentId}`)
+      .then(res => {
+        const apt = res.data?.data || res.data;
+        if (!apt) throw new Error('Appointment not found');
+        return apt;
+      })
+      .catch(() => {
+        // Fallback: search in list
+        return apiClient.get('/professionals/appointments')
+          .then(res => {
+            const list: any[] = res.data?.data ?? res.data ?? [];
+            const apt = list.find((a: any) => (a._id || a.id)?.toString() === appointmentId);
+            if (!apt) throw new Error('Appointment not found');
+            return apt;
+          });
+      })
+      .then(apt => {
         const rawMode = apt.type || apt.appointmentMode || apt.consultationType || '';
         const callMode: 'video_call' | 'phone_call' =
           (rawMode === 'phone_call' || rawMode === 'phone') ? 'phone_call' : 'video_call';
 
         setApptInfo({
           id:           apt._id || apt.id,
-          patientName:  apt.patient?.name || apt.clientName || 'Patient',
+          patientName:  apt.patient?.name || apt.clientName || apt.patientName || 'Patient',
           serviceTitle: apt.service?.title || apt.reasonForVisit || 'Consultation',
           callMode,
         });
