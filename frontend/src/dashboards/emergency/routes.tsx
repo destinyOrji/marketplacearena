@@ -16,6 +16,7 @@ const VehiclesEquipment  = React.lazy(() => import('./pages/VehiclesEquipment'))
 const Analytics          = React.lazy(() => import('./pages/Analytics'));
 const Settings           = React.lazy(() => import('./pages/Settings'));
 const Notifications      = React.lazy(() => import('./pages/Notifications'));
+const Subscription       = React.lazy(() => import('./pages/Subscription'));
 
 const EmergencyRoutes: React.FC = () => {
   const token = localStorage.getItem('authToken');
@@ -37,6 +38,7 @@ const EmergencyRoutes: React.FC = () => {
               <Route path="analytics"        element={<Analytics />} />
               <Route path="settings"         element={<Settings />} />
               <Route path="notifications"    element={<Notifications />} />
+              <Route path="subscription"     element={<Subscription />} />
             </Route>
           </Routes>
         </MinSuspense>

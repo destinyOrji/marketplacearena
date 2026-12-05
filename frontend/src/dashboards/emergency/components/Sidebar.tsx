@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { EmergencyProvider } from '../types';
 import {
   FiHome, FiUser, FiTruck, FiAlertOctagon, FiBookOpen,
-  FiDollarSign, FiMap, FiPackage, FiBarChart2, FiSettings, FiLogOut, FiX,
+  FiDollarSign, FiMap, FiPackage, FiBarChart2, FiSettings, FiLogOut, FiX, FiCreditCard,
 } from 'react-icons/fi';
 
 interface NavItem {
@@ -25,6 +25,7 @@ interface SidebarProps {
 const navItems: NavItem[] = [
   { id: 'dashboard',       label: 'Dashboard',           icon: FiHome,         path: '/ambulance/dashboard' },
   { id: 'profile',         label: 'Profile',             icon: FiUser,         path: '/ambulance/profile' },
+  { id: 'subscription',    label: 'Subscription',        icon: FiCreditCard,   path: '/ambulance/subscription' },
   { id: 'services',        label: 'My Services',         icon: FiTruck,        path: '/ambulance/services' },
   { id: 'active',          label: 'Active Emergency',    icon: FiAlertOctagon, path: '/ambulance/active-emergency' },
   { id: 'bookings',        label: 'Booking History',     icon: FiBookOpen,     path: '/ambulance/bookings' },
