@@ -417,6 +417,23 @@ router.put('/gym-physio/:id/update',                   adminAuth, checkPermissio
 router.delete('/gym-physio/:id/delete',                adminAuth, checkPermission('gym_verify'), adminGymPhysioController.deleteGymPhysio);
 router.post('/gym-physio/:id/verify',                  adminAuth, checkPermission('gym_verify'), adminGymPhysioController.verifyGymPhysio);
 router.post('/gym-physio/:id/reject',                  adminAuth, checkPermission('gym_verify'), adminGymPhysioController.rejectGymPhysio);
+router.get('/gym-physio/:id/documents',                adminAuth, checkPermission('gym_view'),   async (req, res) => {
+    try {
+        const GymPhysio = require('../models/GymPhysio');
+        const provider = await GymPhysio.findById(req.params.id);
+        if (!provider) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Provider not found' });
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const docs = [];
+        [{ key: 'licenseDocument', label: 'Business License' }, { key: 'businessRegistration', label: 'Business Registration' }]
+            .forEach(({ key, label }) => {
+                const url = provider[key];
+                if (url) docs.push({ id: key, document_type: label,
+                    document_url: url.startsWith('http') ? url : `${BASE_URL}${url}`,
+                    uploaded_at: provider.updatedAt, verification_status: provider.isVerified ? 'verified' : 'pending' });
+            });
+        res.json({ statuscode: 0, status: 'success', data: docs });
+    } catch (err) { res.status(500).json({ statuscode: 1, status: 'error', message: err.message }); }
+});
 router.patch('/gym-physio/:id/status',                 adminAuth, checkPermission('gym_verify'), async (req, res) => {
     try {
         const GymPhysio = require('../models/GymPhysio');

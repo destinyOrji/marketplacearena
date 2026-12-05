@@ -269,7 +269,31 @@ exports.getPendingVerifications = async (req, res) => {
 };
 
 exports.getProviderDocuments = async (req, res) => {
-    res.json({ statuscode: 0, status: 'success', data: [] });
+    try {
+        const Ambulance = require('../../models/Ambulance');
+        const { id } = req.params;
+        const provider = await Ambulance.findById(id);
+        if (!provider) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Provider not found' });
+
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const docs = [];
+        const docFields = [
+            { key: 'licenseDocument',   label: 'Service Operating License' },
+            { key: 'insuranceDocument', label: 'Vehicle/Service Insurance' },
+        ];
+        docFields.forEach(({ key, label }) => {
+            const url = provider[key];
+            if (url) docs.push({
+                id: key, document_type: label,
+                document_url: url.startsWith('http') ? url : `${BASE_URL}${url}`,
+                uploaded_at: provider.updatedAt || provider.createdAt,
+                verification_status: provider.isVerified ? 'verified' : 'pending',
+            });
+        });
+        res.json({ statuscode: 0, status: 'success', data: docs });
+    } catch (error) {
+        res.status(500).json({ statuscode: 1, status: 'error', message: error.message });
+    }
 };
 
 exports.verifyProvider = async (req, res) => {

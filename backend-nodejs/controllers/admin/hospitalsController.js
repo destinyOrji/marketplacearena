@@ -261,7 +261,37 @@ exports.getPendingVerifications = async (req, res) => {
 };
 
 exports.getHospitalDocuments = async (req, res) => {
-    res.json({ statuscode: 0, status: 'success', data: [] });
+    try {
+        const { id } = req.params;
+        const hospital = await Hospital.findById(id);
+        if (!hospital) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Hospital not found' });
+
+        const BASE_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        const docs = [];
+
+        const docFields = [
+            { key: 'licenseDocument',         label: 'Hospital Operating License' },
+            { key: 'registrationCertificate', label: 'CAC / Business Registration' },
+            { key: 'accreditationDocument',   label: 'Accreditation Certificate' },
+        ];
+
+        docFields.forEach(({ key, label }) => {
+            const url = hospital[key];
+            if (url) {
+                docs.push({
+                    id:                  key,
+                    document_type:       label,
+                    document_url:        url.startsWith('http') ? url : `${BASE_URL}${url}`,
+                    uploaded_at:         hospital.updatedAt || hospital.createdAt,
+                    verification_status: hospital.isVerified ? 'verified' : 'pending',
+                });
+            }
+        });
+
+        res.json({ statuscode: 0, status: 'success', data: docs });
+    } catch (error) {
+        res.status(500).json({ statuscode: 1, status: 'error', message: error.message });
+    }
 };
 
 exports.verifyHospital = async (req, res) => {
@@ -272,10 +302,39 @@ exports.verifyHospital = async (req, res) => {
         }, { new: true });
         if (!hospital) return res.status(404).json({ statuscode: 1, status: 'error', message: 'Hospital not found' });
 
-        // Sync to User model
-        await User.findByIdAndUpdate(hospital.user, {
+        const userRecord = await User.findByIdAndUpdate(hospital.user, {
             isVerified: true, verificationStatus: 'verified', status: 'active'
-        });
+        }, { new: true });
+
+        // Send approval email
+        const { sendEmail } = require('../../services/emailService');
+        const FRONTEND_URL = process.env.FRONTEND_URL || 'https://healthmarketarena.com';
+        sendEmail({
+            to: userRecord?.email,
+            subject: 'Your hospital profile has been verified!',
+            html: `<div style="font-family:sans-serif;max-width:560px;margin:auto;padding:32px 24px;background:#fff;border-radius:12px;border:1px solid #e5e7eb;">
+                <h2 style="color:#16a34a;">Hospital Verified! ✅</h2>
+                <p>Hi ${userRecord?.firstName || 'Admin'},</p>
+                <p><strong>${hospital.hospitalName || 'Your hospital'}</strong> has been verified on Health Market Arena.</p>
+                <p>You can now choose a subscription plan and start posting job vacancies.</p>
+                <a href="${FRONTEND_URL}/hospital/subscription"
+                   style="display:inline-block;background:#2563EB;color:#fff;text-decoration:none;padding:12px 32px;border-radius:8px;font-weight:700;margin-top:16px;">
+                   Choose Your Plan →
+                </a>
+            </div>`,
+            text: `Your hospital has been verified! Visit ${FRONTEND_URL}/hospital/subscription to choose a plan.`,
+        }).catch(() => {});
+
+        // Send notification
+        const Notification = require('../../models/Notification');
+        await Notification.create({
+            user: hospital.user,
+            title: 'Hospital Verified!',
+            message: 'Your hospital profile has been verified. Choose a subscription plan to get started.',
+            type: 'general',
+            data: { redirectTo: '/hospital/subscription' },
+            isRead: false,
+        }).catch(() => {});
 
         res.json({ statuscode: 0, status: 'success', message: 'Hospital verified successfully' });
     } catch (error) {
