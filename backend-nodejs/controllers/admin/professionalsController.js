@@ -398,9 +398,23 @@ exports.getProfessionalApplications = async (req, res) => {
 exports.getProfessionalSchedules = async (req, res) => {
     try {
         const Schedule = require('../../models/Schedule');
-        const schedules = await Schedule.find({ professional: req.params.id });
-        res.json({ statuscode: 0, status: 'success', data: schedules });
+        const { id } = req.params;
+
+        // id could be the Professional document _id OR the User _id
+        // Try direct professional _id first, then fall back to looking up by user
+        let schedules = await Schedule.find({ professional: id }).sort({ createdAt: -1 });
+
+        if (!schedules.length) {
+            // Try finding via User _id
+            const professional = await Professional.findOne({ user: id }).select('_id');
+            if (professional) {
+                schedules = await Schedule.find({ professional: professional._id }).sort({ createdAt: -1 });
+            }
+        }
+
+        res.json({ statuscode: 0, status: 'success', data: schedules, total: schedules.length });
     } catch (error) {
+        console.error('Get schedules error:', error);
         res.json({ statuscode: 0, status: 'success', data: [] });
     }
 };

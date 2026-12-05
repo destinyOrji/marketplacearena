@@ -68,6 +68,15 @@ export const profileApi = {
     return response.data?.data?.photoUrl || response.data?.photoUrl || '';
   },
 
+  uploadServiceImage: async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('image', file);
+    const response = await apiClient.post('/professionals/upload-service-image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data?.data?.imageUrl || response.data?.imageUrl || '';
+  },
+
   uploadDocument: async (file: File, documentType: string): Promise<string> => {
     const formData = new FormData();
     formData.append('document', file);

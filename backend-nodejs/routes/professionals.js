@@ -353,6 +353,19 @@ router.post('/upload-photo', protect, upload.single('photo'), async (req, res) =
     }
 });
 
+// Upload service image (stored in /uploads/services/)
+router.post('/upload-service-image', protect, upload.single('image'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: 'No file uploaded' });
+        }
+        const imageUrl = `/uploads/professionals/${req.file.filename}`;
+        res.json({ success: true, data: { imageUrl }, message: 'Image uploaded successfully' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 // Upload document — saves URL to the professional's model field
 router.post('/documents/upload', protect, upload.single('document'), async (req, res) => {
     try {

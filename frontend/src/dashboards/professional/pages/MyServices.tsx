@@ -91,7 +91,7 @@ const MyServices: React.FC = () => {
     try {
       let imageUrls: string[] = [];
       if (images.length > 0) {
-        const uploads = await Promise.all(images.map(img => profileApi.uploadPhoto(img).catch(() => null)));
+        const uploads = await Promise.all(images.map(img => profileApi.uploadServiceImage(img).catch(() => null)));
         imageUrls = uploads.filter((u): u is string => !!u);
       }
       
