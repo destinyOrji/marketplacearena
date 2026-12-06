@@ -1451,7 +1451,8 @@ router.put('/client-records/:id/notes', protect, async (req, res) => {
             { _id: req.params.id, gymPhysio: gymPhysio._id },
             {
                 $set: {
-                    sessionNotes: notes || '',
+                    sessionNotes:      notes || '',
+                    professionalNotes: notes || '',  // also save here so patient can see it
                     exercises: Array.isArray(exercises) ? exercises : []
                 }
             },

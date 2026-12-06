@@ -804,7 +804,7 @@ router.get('/medical-records', protect, async (req, res) => {
                 date: apt.scheduledDate || apt.createdAt,
                 provider: providerName,
                 diagnosis: apt.reasonForVisit || 'Consultation',
-                notes: apt.professionalNotes || apt.clientNotes || '',
+                notes: apt.professionalNotes || apt.sessionNotes || apt.clinicalNotes || apt.clientNotes || '',
                 prescription: apt.prescription || [],
                 attachments: apt.documents || [],
                 appointmentType: apt.appointmentType || 'consultation',
@@ -1096,7 +1096,7 @@ router.get('/medical-records/:id', protect, async (req, res) => {
             date: apt.scheduledDate || apt.createdAt,
             provider: apt.professional?.user ? `${apt.professional.user.firstName} ${apt.professional.user.lastName}` : 'Provider',
             diagnosis: apt.reasonForVisit || 'Consultation',
-            notes: apt.professionalNotes || '',
+            notes: apt.professionalNotes || apt.sessionNotes || apt.clinicalNotes || apt.clientNotes || '',
             prescription: apt.prescription || [],
         }});
     } catch (error) {
