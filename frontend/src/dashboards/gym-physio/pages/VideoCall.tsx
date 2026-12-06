@@ -6,9 +6,10 @@ import { gymPhysioApiClient as apiClient } from '../services/api';
 import VideoCallScreen from '../../../components/VideoCallScreen';
 
 interface RoomData {
-  roomUrl:  string;
-  token:    string;
-  callMode: 'video_call' | 'phone_call';
+  roomUrl:     string;
+  roomName:    string;
+  jitsiDomain: string;
+  callMode:    'video_call' | 'phone_call';
 }
 
 interface AppointmentInfo {
@@ -69,9 +70,10 @@ const VideoCall: React.FC = () => {
       const res  = await apiClient.post(`/calls/room/${appointmentId}`);
       const data = res.data?.data;
       setRoomData({
-        roomUrl:  data.roomUrl,
-        token:    data.token,
-        callMode: data.callMode || apptInfo?.callMode || 'video_call',
+        roomUrl:     data.roomUrl,
+        roomName:    data.roomName,
+        jitsiDomain: data.jitsiDomain || 'meet.jit.si',
+        callMode:    data.callMode || apptInfo?.callMode || 'video_call',
       });
       setStarted(true);
     } catch (err: any) {
@@ -104,7 +106,8 @@ const VideoCall: React.FC = () => {
       <VideoCallScreen
         appointmentId={appointmentId!}
         roomUrl={roomData.roomUrl}
-        token={roomData.token}
+        roomName={roomData.roomName}
+        jitsiDomain={roomData.jitsiDomain}
         callMode={roomData.callMode}
         displayName="Provider"
         remoteDisplayName={apptInfo.clientName}
