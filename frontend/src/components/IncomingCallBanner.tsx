@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://healthmarketarena.com/api';
-const POLL_MS = 5000;
+const POLL_MS = 10000; // poll every 10s — halves DB load vs 5s with no user impact
 
 interface CallNotification {
   id:      string;

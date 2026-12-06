@@ -4,24 +4,43 @@ const { protect } = require('../middleware/auth');
 const Notification = require('../models/Notification');
 
 // Get user notifications
+// Uses a single aggregation query instead of 3 separate queries — 3x less DB load
 router.get('/', protect, async (req, res) => {
     try {
         const { page = 1, limit = 20 } = req.query;
-        const skip = (page - 1) * limit;
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+        const userId = req.user._id;
 
-        const notifications = await Notification.find({ user: req.user._id })
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(parseInt(limit));
+        // Single aggregation: fetch docs + total + unread count in one round-trip
+        const [result] = await Notification.aggregate([
+            { $match: { user: userId } },
+            { $sort:  { createdAt: -1 } },
+            { $facet: {
+                data:        [{ $skip: skip }, { $limit: parseInt(limit) }],
+                totalCount:  [{ $count: 'n' }],
+                unreadCount: [{ $match: { isRead: false } }, { $count: 'n' }],
+            }},
+        ]);
 
-        const total = await Notification.countDocuments({ user: req.user._id });
-        const unread = await Notification.countDocuments({ user: req.user._id, isRead: false });
+        const data        = result?.data        || [];
+        const total       = result?.totalCount?.[0]?.n  || 0;
+        const unreadCount = result?.unreadCount?.[0]?.n || 0;
 
+        // Add toJSON transform manually (aggregation skips schema virtuals)
+        const transformed = data.map(n => ({
+            ...n,
+            id:        n._id,
+            read:      n.isRead,
+            timestamp: n.createdAt,
+        }));
+
+        // Cache for 4s — safe for polling since notifications don't change that fast
+        res.set('Cache-Control', 'private, max-age=4');
         res.json({
             success: true,
-            data: notifications,
+            data: transformed,
             pagination: { page: parseInt(page), limit: parseInt(limit), total },
-            unreadCount: unread
+            unreadCount,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

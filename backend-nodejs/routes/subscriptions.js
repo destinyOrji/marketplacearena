@@ -390,21 +390,36 @@ module.exports = router;
 
 const providerRouter = express.Router();
 
+// Simple in-memory plan cache — plans rarely change, no need to hit DB every request
+const planCache = new Map(); // key: role, value: { data, expiresAt }
+const PLAN_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 /**
  * GET /subscriptions/provider/plans?role=professional
- * Returns active plans from DB matching the role eligibility.
+ * Returns active plans from DB. Cached 5 min per role to absorb burst traffic.
  */
 providerRouter.get('/plans', async (req, res) => {
     try {
         const { role } = req.query;
         if (!role) return res.json({ success: true, data: [] });
 
+        // Serve from cache if fresh
+        const cached = planCache.get(role);
+        if (cached && cached.expiresAt > Date.now()) {
+            res.set('Cache-Control', 'public, max-age=300');
+            return res.json({ success: true, data: cached.data, source: 'cache' });
+        }
+
         const plans = await Plan.find({
             status: 'active',
             eligibility: { $in: [role, 'all'] },
         }).sort({ sortOrder: 1, regularPrice: 1 });
 
-        res.json({ success: true, data: plans.map(p => p.toPublic()), source: 'db' });
+        const data = plans.map(p => p.toPublic());
+        planCache.set(role, { data, expiresAt: Date.now() + PLAN_CACHE_TTL });
+
+        res.set('Cache-Control', 'public, max-age=300');
+        res.json({ success: true, data, source: 'db' });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

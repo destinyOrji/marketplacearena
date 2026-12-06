@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const hpp = require('hpp');
+const compression = require('compression');
 
 // Load environment variables
 // Always load .env first, then .env.production overrides (if present)
@@ -28,6 +29,10 @@ if (!process.env.MONGODB_URI) {
 }
 
 const app = express();
+
+// Compress all responses — reduces bandwidth by 60–80% for JSON
+// Skip compression for small responses (< 1KB) since overhead isn't worth it
+app.use(compression({ threshold: 1024 }));
 
 // Hide Express server fingerprint — don't advertise what framework we use
 app.disable('x-powered-by');
@@ -185,8 +190,12 @@ app.use('/uploads', express.static('uploads'));
 
 // Database connection
 mongoose.connect(process.env.MONGODB_URI, {
-    useNewUrlParser: true,
+    useNewUrlParser:    true,
     useUnifiedTopology: true,
+    maxPoolSize:        20,   // up from default 5 — handles concurrent requests
+    minPoolSize:        5,    // keep 5 connections warm
+    serverSelectionTimeoutMS: 5000,  // fail fast if MongoDB is unreachable
+    socketTimeoutMS:    45000,       // drop idle connections after 45s
 })
 .then(() => {
     console.log('✅ Connected to MongoDB');
