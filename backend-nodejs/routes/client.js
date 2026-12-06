@@ -806,6 +806,7 @@ router.get('/medical-records', protect, async (req, res) => {
                 diagnosis: apt.reasonForVisit || 'Consultation',
                 notes: apt.professionalNotes || apt.sessionNotes || apt.clinicalNotes || apt.clientNotes || '',
                 prescription: apt.prescription || [],
+                exercises: apt.exercises || [],
                 attachments: apt.documents || [],
                 appointmentType: apt.appointmentType || 'consultation',
                 appointmentMode: apt.appointmentMode || 'in_person',
@@ -1089,15 +1090,20 @@ router.get('/medical-records/:id', protect, async (req, res) => {
         const client = await Client.findOne({ user: req.user._id });
         if (!client) return res.status(404).json({ success: false, message: 'Profile not found' });
         const apt = await Appointment.findOne({ _id: req.params.id, client: client._id })
-            .populate({ path: 'professional', populate: { path: 'user', select: 'firstName lastName' } });
+            .populate({ path: 'professional', populate: { path: 'user', select: 'firstName lastName' } })
+            .populate({ path: 'gymPhysio', select: 'businessName' });
         if (!apt) return res.status(404).json({ success: false, message: 'Record not found' });
+        const providerName = apt.professional?.user
+            ? `${apt.professional.user.firstName} ${apt.professional.user.lastName}`.trim()
+            : apt.gymPhysio?.businessName || 'Provider';
         res.json({ success: true, data: {
             id: apt._id,
             date: apt.scheduledDate || apt.createdAt,
-            provider: apt.professional?.user ? `${apt.professional.user.firstName} ${apt.professional.user.lastName}` : 'Provider',
+            provider: providerName,
             diagnosis: apt.reasonForVisit || 'Consultation',
             notes: apt.professionalNotes || apt.sessionNotes || apt.clinicalNotes || apt.clientNotes || '',
             prescription: apt.prescription || [],
+            exercises: apt.exercises || [],
         }});
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

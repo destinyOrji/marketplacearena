@@ -24,6 +24,8 @@ const RecordModal: React.FC<{ record: any; onClose: () => void }> = ({ record, o
   const date = safeDate(record.date);
   const mode = MODE_META[record.appointmentMode] || null;
   const hasPrescription = record.prescription?.length > 0;
+  const hasExercises = record.exercises?.filter((e: any) => e.name?.trim()).length > 0;
+  const cleanExercises = hasExercises ? record.exercises.filter((e: any) => e.name?.trim()) : [];
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -149,6 +151,41 @@ const RecordModal: React.FC<{ record: any; onClose: () => void }> = ({ record, o
                   </div>
                 </div>
               )}
+              {/* Exercise Plan */}
+              {hasExercises && (
+                <div>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                    Exercise Plan · {cleanExercises.length}
+                  </p>
+                  <div className="rounded-2xl border border-green-100 overflow-hidden">
+                    {/* Table header */}
+                    <div className="grid grid-cols-4 gap-0 bg-green-50 border-b border-green-100">
+                      {['Exercise', 'Sets', 'Reps', 'Duration'].map(h => (
+                        <div key={h} className="px-3 py-2 text-xs font-bold text-green-700 uppercase tracking-wide">
+                          {h}
+                        </div>
+                      ))}
+                    </div>
+                    {/* Rows */}
+                    {cleanExercises.map((ex: any, i: number) => (
+                      <div key={i} className={`grid grid-cols-4 gap-0 ${i % 2 === 0 ? 'bg-white' : 'bg-green-50/40'}`}>
+                        <div className="px-3 py-2.5 text-sm font-semibold text-gray-900 border-r border-green-100">
+                          {ex.name}
+                        </div>
+                        <div className="px-3 py-2.5 text-sm text-gray-700 border-r border-green-100">
+                          {ex.sets || '—'}
+                        </div>
+                        <div className="px-3 py-2.5 text-sm text-gray-700 border-r border-green-100">
+                          {ex.reps || '—'}
+                        </div>
+                        <div className="px-3 py-2.5 text-sm text-gray-700">
+                          {ex.duration || '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div style={{ marginTop: '28px', textAlign: 'center', color: '#9ca3af', fontSize: '10px', borderTop: '1px solid #f3f4f6', paddingTop: '12px' }}>
                 Health Market Arena · healthmarketarena.com
@@ -175,6 +212,7 @@ const RecordCard: React.FC<{ record: any; index: number; onView: () => void }> =
   const mode = MODE_META[record.appointmentMode] || null;
   const hasPrescription = record.prescription?.length > 0;
   const hasNotes = !!record.notes?.trim();
+  const hasExercises = record.exercises?.filter((e: any) => e.name?.trim()).length > 0;
 
   // Cycle through accent colors
   const accents = [
@@ -244,6 +282,11 @@ const RecordCard: React.FC<{ record: any; index: number; onView: () => void }> =
           {hasNotes && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">
               📝 Notes
+            </span>
+          )}
+          {hasExercises && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+              🏋️ {record.exercises.filter((e: any) => e.name?.trim()).length} Exercises
             </span>
           )}
         </div>
