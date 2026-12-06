@@ -11,7 +11,7 @@
 const express  = require('express');
 const router   = express.Router();
 const { protect }                     = require('../middleware/auth');
-const { getOrCreateRoom, deleteRoom, JITSI_DOMAIN } = require('../services/jitsiService');
+const { getOrCreateRoom, deleteRoom, getRoomStatus, JITSI_DOMAIN } = require('../services/jitsiService');
 const Appointment  = require('../models/Appointment');
 const Notification = require('../models/Notification');
 const User         = require('../models/User');
@@ -137,6 +137,17 @@ router.post('/room/:appointmentId', protect, async (req, res) => {
         });
     } catch (err) {
         console.error('calls/room error:', err.message);
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// ── GET /api/calls/room/:appointmentId/status ─────────────────────────────────
+// Polled by both parties to detect when the other side ends the call
+router.get('/room/:appointmentId/status', protect, async (req, res) => {
+    try {
+        const status = getRoomStatus(req.params.appointmentId);
+        return res.json({ success: true, data: status });
+    } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
