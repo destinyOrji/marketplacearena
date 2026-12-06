@@ -100,9 +100,9 @@ const VideoCall: React.FC = () => {
   }, [appointmentId]); // eslint-disable-line
 
   const handleEnd = useCallback(async () => {
-    if (appointmentId) { try { await apiClient.delete(`/calls/room/${appointmentId}`); } catch {} }
+    // VideoCallScreen already called DELETE — just navigate
     navigate('/professional/appointments');
-  }, [appointmentId, navigate]);
+  }, [navigate]);
 
   if (loading || (autoJoin && joining && !started)) {
     return (

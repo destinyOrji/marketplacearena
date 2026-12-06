@@ -140,12 +140,11 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
         if (mounted) setPhase('connected');
       });
 
-      api.addEventListener('participantLeft', () => {
-        // Other party left — end call
-        if (mounted) handleEnd(true);
-      });
+      // Don't use participantLeft — fires unreliably on phone/audio calls
+      // and can trigger false end-call. Backend poll handles remote-end detection.
 
       api.addEventListener('videoConferenceLeft', () => {
+        // Only fire if WE navigated away inside Jitsi (e.g. user pressed Jitsi's own leave btn)
         if (mounted) handleEnd(false);
       });
 
@@ -194,19 +193,28 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Poll backend for remote end ────────────────────────────────────────────
+  // ── Poll backend for remote end — starts immediately, every 3s ───────────
   useEffect(() => {
-    if (phase !== 'connected') return;
-    pollRef.current = setInterval(async () => {
+    if (phase === 'ended') return;
+
+    const doPoll = async () => {
+      if (endedRef.current) return;
       try {
         const res  = await fetch(`${API_URL}/calls/room/${appointmentId}/status`, {
           headers: { Authorization: `Bearer ${getToken()}` },
         });
         if (!res.ok) return;
         const json = await res.json();
-        if (json.data?.active === false) handleEnd(true);
+        // active: false means the other party (or we) already ended the room
+        if (json.data?.active === false && !endedRef.current) {
+          handleEnd(true);
+        }
       } catch {}
-    }, 4000);
+    };
+
+    // Poll immediately once, then every 3s
+    doPoll();
+    pollRef.current = setInterval(doPoll, 3000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [phase, appointmentId, handleEnd]);
 
