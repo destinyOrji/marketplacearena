@@ -22,27 +22,60 @@ router.post('/room/:appointmentId', protect, async (req, res) => {
         const { appointmentId } = req.params;
         const callerId = req.user.id?.toString() || req.user._id?.toString();
 
-        // Load appointment with both participants
+        // Load appointment — populate user refs for all provider types
         const appt = await Appointment.findById(appointmentId)
             .populate({ path: 'professional', populate: { path: 'user', select: '_id firstName lastName' } })
-            .populate({ path: 'client',       populate: { path: 'user', select: '_id firstName lastName' } });
+            .populate({ path: 'client',       populate: { path: 'user', select: '_id firstName lastName' } })
+            .populate({ path: 'gymPhysio',    populate: { path: 'user', select: '_id firstName lastName' } });
 
         if (!appt) {
             return res.status(404).json({ success: false, message: 'Appointment not found' });
         }
 
-        // Participant check
-        const profUserId   = appt.professional?.user?._id?.toString() || appt.professional?.user?.toString();
-        const clientUserId = appt.client?.user?._id?.toString()        || appt.client?.user?.toString();
+        // Collect all user-level IDs associated with this appointment
+        const participantUserIds = new Set();
 
-        const isParticipant =
-            profUserId === callerId ||
-            clientUserId === callerId ||
-            appt.professional?.toString() === callerId ||
-            appt.client?.toString()        === callerId ||
-            appt.user?.toString()          === callerId;
+        // Professional (profile → user)
+        if (appt.professional?.user?._id) participantUserIds.add(appt.professional.user._id.toString());
+        else if (appt.professional?.user)  participantUserIds.add(appt.professional.user.toString());
+
+        // GymPhysio (profile → user)
+        if (appt.gymPhysio?.user?._id) participantUserIds.add(appt.gymPhysio.user._id.toString());
+        else if (appt.gymPhysio?.user)  participantUserIds.add(appt.gymPhysio.user.toString());
+
+        // Client / patient (profile → user)
+        if (appt.client?.user?._id) participantUserIds.add(appt.client.user._id.toString());
+        else if (appt.client?.user)  participantUserIds.add(appt.client.user.toString());
+
+        // Direct user field (some appointment types store user directly)
+        if (appt.user) participantUserIds.add(appt.user.toString());
+
+        // Also try looking up professional/gymPhysio profile by their _id to get user
+        if (participantUserIds.size === 0 || !participantUserIds.has(callerId)) {
+            // Fallback: look up profiles directly
+            try {
+                const Professional = require('../models/Professional');
+                const GymPhysio    = require('../models/GymPhysio');
+                const Client       = require('../models/Client');
+                if (appt.professional) {
+                    const prof = await Professional.findById(appt.professional).select('user');
+                    if (prof?.user) participantUserIds.add(prof.user.toString());
+                }
+                if (appt.gymPhysio) {
+                    const gp = await GymPhysio.findById(appt.gymPhysio).select('user');
+                    if (gp?.user) participantUserIds.add(gp.user.toString());
+                }
+                if (appt.client) {
+                    const cl = await Client.findById(appt.client).select('user');
+                    if (cl?.user) participantUserIds.add(cl.user.toString());
+                }
+            } catch {}
+        }
+
+        const isParticipant = participantUserIds.has(callerId);
 
         if (!isParticipant) {
+            console.warn(`calls/room: user ${callerId} not in participants [${[...participantUserIds].join(', ')}] for appt ${appointmentId}`);
             return res.status(403).json({ success: false, message: 'Not a participant in this appointment' });
         }
 
@@ -62,7 +95,8 @@ router.post('/room/:appointmentId', protect, async (req, res) => {
                 ? `${callerUser.firstName || ''} ${callerUser.lastName || ''}`.trim()
                 : 'Your provider';
 
-            const otherUserId = callerId === profUserId ? clientUserId : profUserId;
+            // Other participant = any participant that isn't the caller
+            const otherUserId = [...participantUserIds].find(id => id !== callerId) || null;
 
             if (otherUserId) {
                 const otherUser = await User.findById(otherUserId).select('role');
