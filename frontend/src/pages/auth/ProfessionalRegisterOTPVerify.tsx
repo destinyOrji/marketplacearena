@@ -40,7 +40,7 @@ const ProfessionalRegisterOTPVerify: React.FC = () => {
       });
 
       localStorage.removeItem('professionalRegisterData');
-      navigate('/login');
+      navigate('/login', { state: { accountType: 'professional', registered: true } });
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {

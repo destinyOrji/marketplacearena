@@ -42,7 +42,7 @@ const HospitalRegisterOTPVerify: React.FC = () => {
       });
 
       localStorage.removeItem('hospitalRegisterData');
-      navigate('/login');
+      navigate('/login', { state: { accountType: 'hospital', registered: true } });
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {

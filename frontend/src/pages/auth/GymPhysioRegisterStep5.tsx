@@ -132,7 +132,7 @@ const GymPhysioRegisterStep5: React.FC = () => {
 
   const handleModalClose = () => {
     setShowSuccessModal(false);
-    navigate('/login');
+    navigate('/login', { state: { accountType: 'gym-physio', registered: true } });
   };
 
   return (

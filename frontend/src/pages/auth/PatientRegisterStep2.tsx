@@ -120,11 +120,11 @@ const PatientRegisterStep2: React.FC = () => {
 
   const handleModalContinue = () => {
     setShowModal(false);
-    navigate('/login');
+    navigate('/login', { state: { accountType: 'patient', registered: true } });
   };
 
   const handleLoginClick = () => {
-    navigate('/login');
+    navigate('/login', { state: { accountType: 'patient', registered: true } });
   };
 
   return (

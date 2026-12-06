@@ -1,14 +1,16 @@
   import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { UserIcon, LockIcon, EyeIcon, EyeSlashIcon } from '../../components/Icons';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
-    accountType: '',
+    accountType: (location.state as any)?.accountType || '',
     emailOrPhone: '',
     password: '',
   });
+  const registeredSuccess = (location.state as any)?.registered === true;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -197,6 +199,14 @@ const Login: React.FC = () => {
               </div>
             )}
 
+            {/* Registration success banner */}
+            {registeredSuccess && (
+              <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                <p className="text-sm text-green-700 font-medium">
+                  ✅ Registration successful! Log in with your new account below.
+                </p>
+              </div>
+            )}
             {/* Error Message */}
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg">

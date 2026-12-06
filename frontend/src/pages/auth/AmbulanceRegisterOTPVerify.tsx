@@ -43,7 +43,7 @@ const AmbulanceRegisterOTPVerify: React.FC = () => {
       });
 
       localStorage.removeItem('ambulanceRegisterData');
-      navigate('/login');
+      navigate('/login', { state: { accountType: 'ambulance', registered: true } });
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {
