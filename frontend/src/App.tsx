@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import AppLoader, { MinSuspense } from './components/AppLoader';
+import IncomingCallBanner from './components/IncomingCallBanner';
 import HomePage from './pages/HomePage';
 import AboutPage from './pages/AboutPage';
 import ServicesPage from './pages/services-page';
@@ -86,6 +87,8 @@ function App() {
   return (
     <AuthProvider>
       <NotificationProvider>
+        {/* Global incoming call banner — works for ALL roles */}
+        <IncomingCallBanner />
         <ToastContainer
           position="top-right"
           autoClose={5000}

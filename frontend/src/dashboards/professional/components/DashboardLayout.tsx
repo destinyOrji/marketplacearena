@@ -4,7 +4,7 @@ import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import ErrorBoundary from './ErrorBoundary';
-import IncomingCallBanner from '../../../components/IncomingCallBanner';
+
 import OnboardingGate from '../../../components/OnboardingGate';
 import { SubscriptionProvider } from '../contexts/SubscriptionContext';
 
@@ -21,7 +21,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   return (
     <SubscriptionProvider>
       <div className="min-h-screen bg-gray-50">
-        <IncomingCallBanner />
+        
         <Sidebar isOpen={isSidebarOpen} onClose={closeSidebar} />
         {isSidebarOpen && (
           <div className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden" onClick={closeSidebar} />

@@ -17,7 +17,7 @@ import {
   FiSettings,
 } from 'react-icons/fi';
 import { useHospital } from '../contexts/HospitalContext';
-import IncomingCallBanner from '../../../components/IncomingCallBanner';
+
 import OnboardingGate from '../../../components/OnboardingGate';
 
 interface DashboardLayoutProps {
@@ -165,7 +165,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <IncomingCallBanner />
+      
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div

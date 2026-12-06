@@ -3,7 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotifications } from '../contexts/NotificationContext';
-import IncomingCallBanner from '../../../components/IncomingCallBanner';
+
 import OnboardingGate from '../../../components/OnboardingGate';
 
 const DashboardLayout: React.FC = () => {
@@ -63,7 +63,7 @@ const DashboardLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Incoming call banner */}
-      <IncomingCallBanner />
+      
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
