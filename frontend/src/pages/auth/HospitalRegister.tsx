@@ -4,6 +4,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
+import { validatePassword } from '../../utils/validatePassword';
+import PasswordRequirements from '../../components/PasswordRequirements';
 const hospitalTypes = [
   'General Hospital',
   'Specialist Hospital',
@@ -50,8 +52,9 @@ const HospitalRegister: React.FC = () => {
       setError('Passwords do not match');
       return false;
     }
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
+    const pwCheck = validatePassword(formData.password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.message);
       return false;
     }
     return true;
@@ -178,6 +181,7 @@ const HospitalRegister: React.FC = () => {
                   <input name="password" type="password" required value={formData.password}
                     onChange={handleChange} className={inputClass} placeholder="Enter password" />
                   <PasswordStrengthMeter password={formData.password} showChecklist={false} />
+                  <PasswordRequirements password={formData.password} />
                 </div>
                 <div>
                   <label className={labelClass}>Confirm Password *</label>

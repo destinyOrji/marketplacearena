@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { UserIcon, PhoneIcon, EnvelopeIcon } from '../../components/Icons';
 import axios from 'axios';
 import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
+import { validatePassword } from '../../utils/validatePassword';
+import PasswordRequirements from '../../components/PasswordRequirements';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://healthmarketarena.com/api';
 
@@ -49,6 +51,15 @@ const PatientRegister: React.FC = () => {
     }
     if (!formData.phone.startsWith('+')) {
       setError('Phone number must include country code (e.g., +234...)');
+      return false;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match');
+      return false;
+    }
+    const pwCheck = validatePassword(formData.password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.message);
       return false;
     }
     return true;
@@ -243,6 +254,7 @@ const PatientRegister: React.FC = () => {
                       className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     />
                     <PasswordStrengthMeter password={formData.password} />
+                    <PasswordRequirements password={formData.password} />
                   </div>
                 </div>
 

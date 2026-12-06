@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LockIcon, EyeIcon, EyeSlashIcon } from '../../components/Icons';
 import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
+import { validatePassword } from '../../utils/validatePassword';
+import PasswordRequirements from '../../components/PasswordRequirements';
 
 const GymPhysioRegisterStep4: React.FC = () => {
   const navigate = useNavigate();
@@ -41,9 +43,9 @@ const GymPhysioRegisterStep4: React.FC = () => {
       setError('Passwords do not match');
       return;
     }
-
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters long');
+    const pwCheck = validatePassword(formData.password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.message);
       return;
     }
 
@@ -102,6 +104,7 @@ const GymPhysioRegisterStep4: React.FC = () => {
                     </button>
                   </div>
                   <PasswordStrengthMeter password={formData.password} />
+                  <PasswordRequirements password={formData.password} />
                 </div>
 
                 <div className="mb-6">
