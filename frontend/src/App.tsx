@@ -286,9 +286,7 @@ function App() {
               path="/patient/video-call/:appointmentId" 
               element={
                 <ProtectedRoute>
-                  <SubscriptionGuard>
-                    <VideoCall />
-                  </SubscriptionGuard>
+                  <VideoCall />
                 </ProtectedRoute>
               } 
             />

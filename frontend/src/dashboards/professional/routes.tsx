@@ -50,7 +50,7 @@ const ProfessionalRoutes: React.FC = () => {
           <Route path="/analytics"       element={<Feat feature="canViewAnalytics"      name="Analytics"><Analytics /></Feat>} />
           <Route path="/patient-records" element={<Feat feature="canViewPatientRecords" name="Patient Records"><PatientRecords /></Feat>} />
         </Route>
-        <Route path="/video-call/:appointmentId" element={<Feat feature="canVideoCall" name="Video Call"><VideoCall /></Feat>} />
+        <Route path="/video-call/:appointmentId" element={<VideoCall />} />
         <Route path="*" element={<Navigate to="/professional/dashboard" replace />} />
       </Routes>
     </MinSuspense>

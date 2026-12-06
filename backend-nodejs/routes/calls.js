@@ -119,7 +119,7 @@ router.post('/room/:appointmentId', protect, async (req, res) => {
                         appointmentId,
                         callMode,
                         callerName,
-                        joinPath: `/${dashPrefix}/video-call/${appointmentId}`,
+                        joinPath: `/${dashPrefix}/video-call/${appointmentId}?autoJoin=true`,
                     },
                     isRead: false,
                 });
