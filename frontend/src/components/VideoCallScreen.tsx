@@ -1,29 +1,25 @@
 /**
- * VideoCallScreen — powered by Jitsi Meet iframe
+ * VideoCallScreen — Jitsi Meet iframe
  *
- * Uses a plain <iframe> pointing at meet.jit.si — no script loading,
- * no API key, no billing. Works on any HTTPS page.
- *
- * Config is passed via the URL hash (#config.xxx=yyy) which Jitsi
- * reads before rendering. Camera/mic permissions flow through the iframe.
+ * Both parties see each other's name and call type in the top bar.
+ * Config passed via URL hash — no external script needed.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 export interface VideoCallScreenProps {
   appointmentId:     string;
-  roomUrl:           string;   // e.g. https://meet.jit.si/hma-xxx
-  roomName?:         string;   // e.g. hma-xxx  (derived from roomUrl if omitted)
-  jitsiDomain?:      string;   // defaults to meet.jit.si
+  roomUrl:           string;
+  roomName?:         string;
+  jitsiDomain?:      string;
   callMode:          'video_call' | 'phone_call';
-  displayName:       string;
-  remoteDisplayName: string;
+  displayName:       string;        // THIS user's name shown inside Jitsi
+  remoteDisplayName: string;        // Other party's name shown in our top bar
   remoteInitial:     string;
   serviceTitle?:     string;
   onEnd:             () => void;
 }
 
-// ─── Elapsed timer ─────────────────────────────────────────────────────────────
 const useElapsed = (running: boolean) => {
   const [s, setS] = useState(0);
   useEffect(() => {
@@ -31,10 +27,11 @@ const useElapsed = (running: boolean) => {
     const t = setInterval(() => setS(x => x + 1), 1000);
     return () => clearInterval(t);
   }, [running]);
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 };
 
-// ─── Main component ────────────────────────────────────────────────────────────
 const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
   roomUrl,
   roomName,
@@ -46,21 +43,22 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
   serviceTitle,
   onEnd,
 }) => {
-  const isPhone = callMode === 'phone_call';
+  const isPhone  = callMode === 'phone_call';
+  const domain   = jitsiDomain || 'meet.jit.si';
+  const room     = roomName || roomUrl.split('/').pop() || 'hma-call';
 
-  // Derive room name from URL if not given
-  const room   = roomName || roomUrl.split('/').pop() || 'hma-call';
-  const domain = jitsiDomain || 'meet.jit.si';
+  const iframeRef          = useRef<HTMLIFrameElement>(null);
+  const [phase, setPhase]  = useState<'connecting' | 'connected' | 'ended'>('connecting');
+  const [ended, setEnded]  = useState(false);
+  const elapsed            = useElapsed(phase === 'connected');
 
-  const iframeRef              = useRef<HTMLIFrameElement>(null);
-  const [phase, setPhase]      = useState<'connecting' | 'connected' | 'ended'>('connecting');
-  const [ended, setEnded]      = useState(false);
-  const elapsed                = useElapsed(phase === 'connected');
-
-  // Build Jitsi URL with hash config — most reliable way to pass settings
+  // Build Jitsi URL — settings passed as hash config
   const jitsiSrc = (() => {
-    // Config params passed in the hash (#) so Jitsi picks them up pre-render
-    const cfg = [
+    const toolbar = isPhone
+      ? '["microphone","hangup","chat"]'
+      : '["microphone","camera","hangup","chat","tileview","fullscreen"]';
+
+    const params = [
       'config.prejoinPageEnabled=false',
       'config.startWithVideoMuted=' + isPhone,
       'config.startWithAudioMuted=false',
@@ -69,13 +67,8 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
       'config.disableInviteFunctions=true',
       'config.hideConferenceSubject=true',
       'config.disableThirdPartyRequests=true',
-      // Minimal toolbar
-      isPhone
-        ? 'config.toolbarButtons=["microphone","hangup","chat"]'
-        : 'config.toolbarButtons=["microphone","camera","hangup","chat","tileview","fullscreen"]',
-      // Display name
+      `config.toolbarButtons=${toolbar}`,
       `userInfo.displayName=${encodeURIComponent(displayName)}`,
-      // Interface
       'interfaceConfig.SHOW_JITSI_WATERMARK=false',
       'interfaceConfig.SHOW_BRAND_WATERMARK=false',
       'interfaceConfig.SHOW_POWERED_BY=false',
@@ -83,14 +76,19 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
       'interfaceConfig.TOOLBAR_ALWAYS_VISIBLE=true',
     ].join('&');
 
-    return `https://${domain}/${room}#${cfg}`;
+    return `https://${domain}/${room}#${params}`;
   })();
 
-  // Mark connected after 4s — Jitsi iframe doesn't postMessage reliably cross-origin
+  // Mark connected after iframe loads (Jitsi doesn't postMessage reliably cross-origin)
+  const handleIframeLoad = useCallback(() => {
+    setTimeout(() => setPhase('connected'), 1500);
+  }, []);
+
+  // Fallback: mark connected after 5s regardless
   useEffect(() => {
     const t = setTimeout(() => {
       if (phase === 'connecting') setPhase('connected');
-    }, 4000);
+    }, 5000);
     return () => clearTimeout(t);
   }, [phase]);
 
@@ -104,55 +102,61 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
   return (
     <div className="fixed inset-0 bg-gray-950 flex flex-col overflow-hidden">
 
-      {/* ── Top bar ─────────────────────────────────────────────────────── */}
+      {/* ── Top bar: shows BOTH parties ──────────────────────────────── */}
       <div className="relative z-20 flex items-center justify-between px-4 py-3
-                      bg-gray-950/90 backdrop-blur-sm border-b border-white/10 flex-shrink-0">
-        <div className="flex items-center gap-3">
+                      bg-gray-950/95 backdrop-blur-sm border-b border-white/10 flex-shrink-0">
+
+        {/* Left — remote party (who they're talking to) */}
+        <div className="flex items-center gap-3 min-w-0">
           <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold
                            text-white text-sm flex-shrink-0 ${
-            isPhone
-              ? 'bg-gradient-to-br from-green-500 to-emerald-600'
-              : 'bg-gradient-to-br from-blue-500 to-indigo-600'
+            isPhone ? 'bg-gradient-to-br from-green-500 to-emerald-600'
+                    : 'bg-gradient-to-br from-blue-500 to-indigo-600'
           }`}>
             {remoteInitial}
           </div>
-          <div>
-            <p className="text-white font-semibold text-sm leading-tight">{remoteDisplayName}</p>
-            {serviceTitle && <p className="text-white/50 text-xs">{serviceTitle}</p>}
+          <div className="min-w-0">
+            <p className="text-white font-semibold text-sm leading-tight truncate">
+              {remoteDisplayName}
+            </p>
+            {serviceTitle && (
+              <p className="text-white/40 text-xs truncate">{serviceTitle}</p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+        {/* Centre — call type + timer */}
+        <div className="flex flex-col items-center gap-0.5 px-2">
+          <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
             isPhone ? 'bg-green-500/20 text-green-400' : 'bg-blue-500/20 text-blue-400'
           }`}>
-            {isPhone ? '📞 Phone Call' : '📹 Video Call'}
+            {isPhone ? '📞 Phone' : '📹 Video'}
           </span>
-
           {phase === 'connected' && (
-            <span className="text-white/60 text-xs font-mono bg-white/10 px-2 py-1 rounded-full">
-              {elapsed}
-            </span>
+            <span className="text-white/50 text-xs font-mono">{elapsed}</span>
           )}
           {phase === 'connecting' && (
-            <span className="text-white/50 text-xs animate-pulse">Connecting…</span>
+            <span className="text-white/40 text-xs animate-pulse">connecting…</span>
           )}
+        </div>
 
-          <div className="hidden sm:flex items-center gap-1 bg-white/10 px-2.5 py-1 rounded-full">
-            <svg className="w-3 h-3 text-green-400" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd"
-                d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0
-                   012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-            </svg>
-            <span className="text-white/60 text-xs">Encrypted</span>
+        {/* Right — this user (you) */}
+        <div className="flex items-center gap-2 justify-end min-w-0">
+          <div className="text-right min-w-0">
+            <p className="text-white/60 text-xs truncate">You</p>
+            <p className="text-white/90 text-sm font-medium truncate">{displayName}</p>
+          </div>
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-pink-600
+                          flex items-center justify-center font-bold text-white text-sm flex-shrink-0">
+            {displayName.charAt(0).toUpperCase()}
           </div>
         </div>
       </div>
 
-      {/* ── Jitsi iframe ─────────────────────────────────────────────────── */}
+      {/* ── Jitsi iframe ─────────────────────────────────────────────── */}
       <div className="flex-1 relative">
 
-        {/* Connecting overlay — fades once iframe loads */}
+        {/* Connecting overlay */}
         {phase === 'connecting' && (
           <div className="absolute inset-0 z-10 bg-gray-950 flex flex-col items-center justify-center gap-5">
             <div className="relative">
@@ -160,21 +164,22 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
                    style={{ animationDuration: '2s' }} />
               <div className={`w-24 h-24 rounded-full flex items-center justify-center shadow-2xl
                                ring-4 ring-white/20 z-10 relative ${
-                isPhone
-                  ? 'bg-gradient-to-br from-green-500 to-emerald-600'
-                  : 'bg-gradient-to-br from-blue-500 to-indigo-600'
+                isPhone ? 'bg-gradient-to-br from-green-500 to-emerald-600'
+                        : 'bg-gradient-to-br from-blue-500 to-indigo-600'
               }`}>
                 <span className="text-white font-bold text-4xl">{remoteInitial}</span>
               </div>
             </div>
             <div className="text-center">
               <p className="text-white text-xl font-bold">{remoteDisplayName}</p>
-              {serviceTitle && <p className="text-white/50 text-sm mt-1">{serviceTitle}</p>}
+              {serviceTitle && (
+                <p className="text-white/50 text-sm mt-1">{serviceTitle}</p>
+              )}
               <p className="text-white/40 text-sm mt-3 animate-pulse">
                 {isPhone ? 'Starting audio call…' : 'Starting video call…'}
               </p>
             </div>
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent mt-2" />
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent" />
           </div>
         )}
 
@@ -185,22 +190,25 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
           allowFullScreen
           className="w-full h-full border-0"
           title={isPhone ? 'Phone Call' : 'Video Call'}
-          onLoad={() => {
-            // iframe loaded — start the connected transition
-            setTimeout(() => setPhase('connected'), 1500);
-          }}
+          onLoad={handleIframeLoad}
         />
       </div>
 
-      {/* ── End call button ──────────────────────────────────────────────── */}
+      {/* ── End call button ──────────────────────────────────────────── */}
       {!ended && (
-        <div className="relative z-20 flex justify-center py-4
-                        bg-gray-950/90 backdrop-blur-sm border-t border-white/10 flex-shrink-0">
+        <div className="relative z-20 flex items-center justify-between px-6 py-4
+                        bg-gray-950/95 backdrop-blur-sm border-t border-white/10 flex-shrink-0">
+          {/* Left label */}
+          <div className="text-white/40 text-xs hidden sm:block">
+            {isPhone ? '🔒 Encrypted audio' : '🔒 Encrypted video'}
+          </div>
+
+          {/* End button — centre */}
           <button
             onClick={handleEnd}
-            className="flex items-center gap-2 px-8 py-3 bg-red-600 hover:bg-red-700
-                       active:scale-95 text-white font-semibold rounded-full
-                       shadow-lg shadow-red-600/30 transition-all"
+            className="mx-auto flex items-center gap-2 px-8 py-3 bg-red-600 hover:bg-red-700
+                       active:scale-95 text-white font-bold rounded-full
+                       shadow-lg shadow-red-600/40 transition-all"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -211,10 +219,16 @@ const VideoCallScreen: React.FC<VideoCallScreenProps> = ({
             </svg>
             End Call
           </button>
+
+          {/* Right — duration */}
+          {phase === 'connected' && (
+            <div className="text-white/40 text-xs hidden sm:block">{elapsed}</div>
+          )}
+          {phase !== 'connected' && <div className="hidden sm:block w-20" />}
         </div>
       )}
 
-      {/* ── Call ended overlay ───────────────────────────────────────────── */}
+      {/* ── Ended overlay ────────────────────────────────────────────── */}
       {phase === 'ended' && (
         <div className="absolute inset-0 z-30 bg-gray-950/95 flex items-center justify-center">
           <div className="text-center">

@@ -7,18 +7,22 @@ import { showErrorToast } from '../utils/toast';
 import apiClient from '../services/apiClient';
 import VideoCallScreen from '../../../components/VideoCallScreen';
 
-interface RoomData {
-  roomUrl:     string;
-  roomName:    string;
-  jitsiDomain: string;
-  callMode:    'video_call' | 'phone_call';
-}
+const getMyName = (): string => {
+  try {
+    const u = JSON.parse(localStorage.getItem('user') || '{}');
+    if (u.firstName) return `${u.firstName} ${u.lastName || ''}`.trim();
+    if (u.name) return u.name;
+  } catch {}
+  return 'Patient';
+};
 
+interface RoomData {
+  roomUrl: string; roomName: string; jitsiDomain: string;
+  callMode: 'video_call' | 'phone_call';
+}
 interface AppointmentInfo {
-  id:           string;
-  providerName: string;
-  serviceTitle: string;
-  callMode:     'video_call' | 'phone_call';
+  id: string; providerName: string; serviceTitle: string;
+  callMode: 'video_call' | 'phone_call';
 }
 
 const VideoCall: React.FC = () => {
@@ -33,6 +37,7 @@ const VideoCall: React.FC = () => {
   const [joining,  setJoining]  = useState(false);
   const [started,  setStarted]  = useState(false);
   const autoJoinFired           = useRef(false);
+  const myName                  = getMyName();
 
   const handleJoin = useCallback(async (info?: AppointmentInfo) => {
     if (!appointmentId) return;
@@ -48,33 +53,28 @@ const VideoCall: React.FC = () => {
       });
       setStarted(true);
     } catch (err: any) {
-      showErrorToast(err.response?.data?.message || 'Failed to start call. Try again.');
+      showErrorToast(err.response?.data?.message || 'Failed to start call.');
     } finally {
       setJoining(false);
     }
   }, [appointmentId, apptInfo]);
 
-  // Load appointment then auto-join if flagged
   useEffect(() => {
     if (!appointmentId) return;
     appointmentsApi.getAppointmentById(appointmentId)
       .then((res: any) => {
         const apt = res.data?.data || res.data || res;
-        if (!apt) throw new Error('Appointment not found');
-
+        if (!apt) throw new Error('Not found');
         const rawMode = apt.type || apt.appointmentMode || apt.consultationType || '';
         const callMode: 'video_call' | 'phone_call' =
-          (rawMode === 'phone_call' || rawMode === 'phone') ? 'phone_call' : 'video_call';
-
+          rawMode === 'phone_call' || rawMode === 'phone' ? 'phone_call' : 'video_call';
         const info: AppointmentInfo = {
           id:           apt._id || apt.id,
-          providerName: apt.provider?.name || apt.professionalName || 'Healthcare Provider',
+          providerName: apt.provider?.name || apt.professionalName || 'Provider',
           serviceTitle: apt.service?.title || apt.reasonForVisit || 'Consultation',
           callMode,
         };
         setApptInfo(info);
-
-        // Auto-join when arriving from IncomingCallBanner
         if (autoJoin && !autoJoinFired.current) {
           autoJoinFired.current = true;
           handleJoin(info);
@@ -85,17 +85,14 @@ const VideoCall: React.FC = () => {
         setTimeout(() => navigate('/patient/appointments'), 2000);
       })
       .finally(() => setLoading(false));
-  }, [appointmentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appointmentId]); // eslint-disable-line
 
   const handleEnd = useCallback(async () => {
-    if (appointmentId) {
-      try { await apiClient.delete(`/calls/room/${appointmentId}`); } catch {}
-    }
+    if (appointmentId) { try { await apiClient.delete(`/calls/room/${appointmentId}`); } catch {} }
     navigate('/patient/appointments');
   }, [appointmentId, navigate]);
 
-  // Loading
-  if (loading || (autoJoin && !started && joining)) {
+  if (loading || (autoJoin && joining && !started)) {
     return (
       <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center gap-4">
         <div className="animate-spin rounded-full h-14 w-14 border-4 border-blue-500 border-t-transparent" />
@@ -104,7 +101,6 @@ const VideoCall: React.FC = () => {
     );
   }
 
-  // Active call — full screen
   if (started && roomData && apptInfo) {
     return (
       <VideoCallScreen
@@ -113,7 +109,7 @@ const VideoCall: React.FC = () => {
         roomName={roomData.roomName}
         jitsiDomain={roomData.jitsiDomain}
         callMode={roomData.callMode}
-        displayName="Patient"
+        displayName={myName}
         remoteDisplayName={apptInfo.providerName}
         remoteInitial={apptInfo.providerName.charAt(0).toUpperCase()}
         serviceTitle={apptInfo.serviceTitle}
@@ -122,50 +118,36 @@ const VideoCall: React.FC = () => {
     );
   }
 
-  // Lobby (manual start — no autoJoin)
-  const name    = apptInfo?.providerName || 'Healthcare Provider';
+  const name    = apptInfo?.providerName || 'Provider';
   const title   = apptInfo?.serviceTitle || 'Consultation';
-  const initial = name.charAt(0).toUpperCase();
   const isPhone = apptInfo?.callMode === 'phone_call';
 
   return (
     <DashboardLayout>
       <div className="min-h-[70vh] flex items-center justify-center p-4">
         <div className="text-center max-w-sm w-full">
-
           <div className={`w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-5 shadow-xl ring-4 ${
-            isPhone
-              ? 'bg-gradient-to-br from-green-500 to-emerald-600 ring-green-100'
-              : 'bg-gradient-to-br from-blue-500 to-indigo-600 ring-blue-100'
+            isPhone ? 'bg-gradient-to-br from-green-500 to-emerald-600 ring-green-100'
+                    : 'bg-gradient-to-br from-blue-500 to-indigo-600 ring-blue-100'
           }`}>
-            <span className="text-white font-bold text-4xl">{initial}</span>
+            <span className="text-white font-bold text-4xl">{name.charAt(0).toUpperCase()}</span>
           </div>
-
           <h2 className="text-xl font-bold text-gray-900 mb-1">{name}</h2>
-          <p className="text-sm text-gray-500 mb-1">{title}</p>
-          <span className={`inline-block text-xs font-semibold px-3 py-1 rounded-full mb-8 ${
-            isPhone ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
-          }`}>
-            {isPhone ? '📞 Phone Call' : '📹 Video Call'}
-          </span>
-
-          <button
-            onClick={() => handleJoin()}
-            disabled={joining}
-            className={`w-full inline-flex items-center justify-center gap-2 py-4 font-bold text-base
-                        rounded-2xl transition-all shadow-lg active:scale-95 disabled:opacity-60 text-white ${
+          <p className="text-sm text-gray-500 mb-6">{title}</p>
+          <button onClick={() => handleJoin()} disabled={joining}
+            className={`w-full inline-flex items-center justify-center gap-2 py-4 font-bold
+                        text-base rounded-2xl transition-all shadow-lg active:scale-95
+                        disabled:opacity-60 text-white ${
               isPhone ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'
-            }`}
-          >
+            }`}>
             {joining
               ? <><div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />Joining…</>
               : isPhone ? '📞 Join Phone Call' : '📹 Join Video Call'
             }
           </button>
-
           <button onClick={() => navigate('/patient/appointments')}
-            className="mt-3 w-full py-3 text-sm text-gray-500 hover:text-gray-700 transition-colors">
-            ← Back to Appointments
+            className="mt-3 w-full py-3 text-sm text-gray-500 hover:text-gray-700">
+            ← Back
           </button>
         </div>
       </div>
