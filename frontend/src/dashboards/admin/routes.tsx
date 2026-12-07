@@ -72,6 +72,7 @@ const AllAppointmentsPage = lazy(() => import('./pages/patients/AllAppointments'
 const AllMedicalRecordsPage = lazy(() => import('./pages/patients/AllMedicalRecords'));
 const AllEmergencyBookingsPage = lazy(() => import('./pages/patients/AllEmergencyBookings'));
 const AllPatientPaymentsPage = lazy(() => import('./pages/patients/AllPatientPayments'));
+const AllPaymentsPage = lazy(() => import('./pages/payments/AllPayments'));
 
 // Professional aggregate pages
 const AllApplicationsPage = lazy(() => import('./pages/professionals/AllApplications'));
@@ -131,6 +132,7 @@ const AdminRoutes: React.FC = () => {
                   <Route path="/patients/all-records" element={<AllMedicalRecordsPage />} />
                   <Route path="/patients/all-emergencies" element={<AllEmergencyBookingsPage />} />
                   <Route path="/patients/all-payments" element={<AllPatientPaymentsPage />} />
+                  <Route path="/payments" element={<AllPaymentsPage />} />
                   <Route path="/patients/:patientId" element={<PatientDetailPage />} />
                   <Route path="/patients/:patientId/edit" element={<PatientEditPage />} />
                   <Route path="/patients/:patientId/appointments" element={<PatientAppointmentsPage />} />

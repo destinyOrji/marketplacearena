@@ -7,7 +7,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   FiHome, FiUsers, FiUserCheck, FiActivity, FiTruck,
   FiSettings, FiChevronDown, FiChevronRight, FiX,
-  FiAlertCircle, FiBookOpen, FiLogOut, FiShield,
+  FiAlertCircle, FiBookOpen, FiLogOut, FiShield, FiDollarSign,
 } from 'react-icons/fi';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
 
@@ -32,6 +32,7 @@ const sidebarMenu: SidebarMenuItem[] = [
   { id: 'pending-approvals', label: 'Pending Approvals', icon: FiAlertCircle,path: '/admin/pending-approvals', permission: 'dashboard_view' },
   { id: 'all-staff',         label: 'All Staff',         icon: FiUsers,      path: '/admin/staff',             permission: 'users_view' },
   { id: 'all-subscriptions', label: 'Subscriptions',     icon: FiShield,     path: '/admin/subscriptions',     permission: 'settings_edit' },
+  { id: 'all-payments',      label: 'All Payments',      icon: FiDollarSign, path: '/admin/payments',          permission: 'dashboard_view' },
 
   {
     id: 'patients', label: 'Patients', icon: FiUsers,

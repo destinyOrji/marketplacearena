@@ -602,6 +602,201 @@ router.get('/settings/audit-logs/export', adminAuth, checkPermission('settings_e
     res.send('timestamp,user,action,details\n');
 });
 
+// ─── Unified Payments Dashboard ───────────────────────────────────────────────
+router.get('/payments/overview', adminAuth, checkPermission('dashboard_view'), async (req, res) => {
+    try {
+        const { from, to, type } = req.query;
+        const Appointment     = require('../models/Appointment');
+        const Subscription    = require('../models/Subscription');
+        const EmergencyBooking= require('../models/EmergencyBooking');
+        const Job             = require('../models/Job');
+        const User            = require('../models/User');
+        const Client          = require('../models/Client');
+        const Professional    = require('../models/Professional');
+        const Hospital        = require('../models/Hospital');
+        const Ambulance       = require('../models/Ambulance');
+        const GymPhysio       = require('../models/GymPhysio');
+        const PlatformSettings= require('../models/PlatformSettings');
+
+        // Date filter
+        const dateFilter = {};
+        if (from) dateFilter.$gte = new Date(from);
+        if (to)   dateFilter.$lte = new Date(new Date(to).setHours(23,59,59,999));
+        const hasDate = Object.keys(dateFilter).length > 0;
+
+        // Platform commission rate
+        const commSetting = await PlatformSettings.findOne({ key: 'commissionRate' }).lean();
+        const PLATFORM_PCT = (commSetting?.value ?? 10) / 100;
+
+        // ── 1. Service payments (appointments) ───────────────────────────────
+        const aptQuery = { paymentStatus: 'paid' };
+        if (hasDate) aptQuery.updatedAt = dateFilter;
+        const appointments = await Appointment.find(aptQuery)
+            .populate({ path: 'client',       populate: { path: 'user', select: 'firstName lastName email' } })
+            .populate({ path: 'professional', populate: { path: 'user', select: 'firstName lastName email' } })
+            .populate({ path: 'gymPhysio',    select: 'businessName' })
+            .sort({ updatedAt: -1 })
+            .lean();
+
+        const serviceRows = appointments.map(a => {
+            const gross      = a.consultationFee || 0;
+            const platform   = Math.round(gross * PLATFORM_PCT);
+            const payer = a.client?.user
+                ? `${a.client.user.firstName} ${a.client.user.lastName}` : 'Patient';
+            const payerEmail = a.client?.user?.email || '';
+            const provider = a.gymPhysio?.businessName
+                || (a.professional?.user ? `${a.professional.user.firstName} ${a.professional.user.lastName}` : 'Provider');
+            return {
+                id:          a._id,
+                date:        a.updatedAt || a.createdAt,
+                type:        'service',
+                label:       'Service Payment',
+                payer,
+                payerEmail,
+                payerRole:   'patient',
+                provider,
+                reference:   a.transactionId || a.paymentReference || '',
+                gross,
+                platform,
+                net:         gross - platform,
+                status:      'completed',
+            };
+        });
+
+        // ── 2. Subscription payments ─────────────────────────────────────────
+        const subQuery = { paymentStatus: 'completed', amount: { $gt: 0 } };
+        if (hasDate) subQuery.createdAt = dateFilter;
+        const subscriptions = await Subscription.find(subQuery)
+            .populate('user', 'firstName lastName email role')
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const subRows = subscriptions.map(s => {
+            const gross    = s.amount || 0;
+            const platform = gross; // platform keeps 100% of subscription fees
+            const name = s.user ? `${s.user.firstName} ${s.user.lastName}` : 'User';
+            const roleLabel: Record<string,string> = {
+                client: 'Patient', patient: 'Patient',
+                professional: 'Professional', hospital: 'Hospital',
+                ambulance: 'Ambulance', 'gym-physio': 'Gym & Physio',
+            };
+            return {
+                id:          s._id,
+                date:        s.createdAt,
+                type:        'subscription',
+                label:       `Subscription — ${s.planName || s.plan || 'Plan'}`,
+                payer:       name,
+                payerEmail:  s.user?.email || '',
+                payerRole:   roleLabel[s.user?.role || ''] || s.providerType || 'User',
+                provider:    'Platform',
+                reference:   s.paymentReference || '',
+                gross,
+                platform,
+                net:         0,
+                status:      'completed',
+            };
+        });
+
+        // ── 3. Emergency / ambulance bookings ────────────────────────────────
+        const embQuery = { paymentStatus: 'paid' };
+        if (hasDate) embQuery.updatedAt = dateFilter;
+        const emergencyBookings = await EmergencyBooking.find(embQuery)
+            .populate({ path: 'patient', populate: { path: 'user', select: 'firstName lastName email' } })
+            .populate({ path: 'provider', select: 'serviceName' })
+            .sort({ updatedAt: -1 })
+            .lean();
+
+        const emergencyRows = emergencyBookings.map(b => {
+            const gross    = b.totalCost || b.estimatedCost || 0;
+            const platform = Math.round(gross * PLATFORM_PCT);
+            const payer = b.patient?.user
+                ? `${b.patient.user.firstName} ${b.patient.user.lastName}` : 'Patient';
+            return {
+                id:          b._id,
+                date:        b.updatedAt || b.createdAt,
+                type:        'emergency',
+                label:       'Emergency Booking',
+                payer,
+                payerEmail:  b.patient?.user?.email || '',
+                payerRole:   'patient',
+                provider:    b.provider?.serviceName || 'Ambulance',
+                reference:   b.paymentReference || '',
+                gross,
+                platform,
+                net:         gross - platform,
+                status:      'completed',
+            };
+        });
+
+        // ── 4. Vacancy posting fees ──────────────────────────────────────────
+        const jobQuery = { paymentStatus: 'paid' };
+        if (hasDate) jobQuery.updatedAt = dateFilter;
+        const jobs = await Job.find(jobQuery)
+            .populate({ path: 'hospital', select: 'hospitalName' })
+            .sort({ updatedAt: -1 })
+            .lean();
+
+        const vacancyRows = jobs.map(j => {
+            const gross    = j.paymentAmount || 0;
+            const platform = gross; // platform keeps 100% of posting fees
+            return {
+                id:          j._id,
+                date:        j.updatedAt || j.createdAt,
+                type:        'vacancy',
+                label:       `Vacancy Posting — ${j.title || 'Job'}`,
+                payer:       j.hospital?.hospitalName || 'Hospital',
+                payerEmail:  '',
+                payerRole:   'hospital',
+                provider:    'Platform',
+                reference:   j.paymentReference || '',
+                gross,
+                platform,
+                net:         0,
+                status:      'completed',
+            };
+        });
+
+        // ── Merge & filter by type ────────────────────────────────────────────
+        let allRows = [...serviceRows, ...subRows, ...emergencyRows, ...vacancyRows];
+        if (type && type !== 'all') allRows = allRows.filter(r => r.type === type);
+        allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+        // ── Summary stats ─────────────────────────────────────────────────────
+        const totalGross    = allRows.reduce((s, r) => s + r.gross,    0);
+        const totalPlatform = allRows.reduce((s, r) => s + r.platform, 0);
+        const totalNet      = allRows.reduce((s, r) => s + r.net,      0);
+
+        const byType = {
+            service:      { count: serviceRows.length,  gross: serviceRows.reduce((s,r)=>s+r.gross,0),   platform: serviceRows.reduce((s,r)=>s+r.platform,0)  },
+            subscription: { count: subRows.length,      gross: subRows.reduce((s,r)=>s+r.gross,0),       platform: subRows.reduce((s,r)=>s+r.platform,0)      },
+            emergency:    { count: emergencyRows.length,gross: emergencyRows.reduce((s,r)=>s+r.gross,0), platform: emergencyRows.reduce((s,r)=>s+r.platform,0) },
+            vacancy:      { count: vacancyRows.length,  gross: vacancyRows.reduce((s,r)=>s+r.gross,0),   platform: vacancyRows.reduce((s,r)=>s+r.platform,0)  },
+        };
+
+        const byRole = {};
+        allRows.forEach(r => {
+            const role = r.payerRole;
+            if (!byRole[role]) byRole[role] = { count: 0, gross: 0, platform: 0 };
+            byRole[role].count    += 1;
+            byRole[role].gross    += r.gross;
+            byRole[role].platform += r.platform;
+        });
+
+        res.json({
+            success: true,
+            data: {
+                summary: { totalGross, totalPlatform, totalNet, totalTransactions: allRows.length, platformPct: commSetting?.value ?? 10 },
+                byType,
+                byRole,
+                transactions: allRows,
+            },
+        });
+    } catch (err) {
+        console.error('payments/overview error:', err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // ─── Blog ─────────────────────────────────────────────────────────────────────
 router.get('/blog/posts',            adminAuth, checkPermission('blog_view'),   adminBlogController.getAllPosts);
 router.get('/blog/posts/:id',        adminAuth, checkPermission('blog_view'),   adminBlogController.getPostById);
