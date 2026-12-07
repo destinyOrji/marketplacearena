@@ -675,7 +675,7 @@ router.get('/payments/overview', adminAuth, checkPermission('dashboard_view'), a
             const gross    = s.amount || 0;
             const platform = gross; // platform keeps 100% of subscription fees
             const name = s.user ? `${s.user.firstName} ${s.user.lastName}` : 'User';
-            const roleLabel: Record<string,string> = {
+            const roleLabel = {
                 client: 'Patient', patient: 'Patient',
                 professional: 'Professional', hospital: 'Hospital',
                 ambulance: 'Ambulance', 'gym-physio': 'Gym & Physio',
