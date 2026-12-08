@@ -8,7 +8,9 @@ const adminSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['super_admin', 'admin', 'moderator'],
+        default: 'admin'
+        // No enum — super_admin can create any custom role
+    },
         default: 'admin'
     },
     permissions: {

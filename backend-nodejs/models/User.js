@@ -36,7 +36,9 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['super_admin', 'admin', 'client', 'patient', 'professional', 'hospital', 'ambulance', 'gym-physio', 'moderator'],
+        // No hard enum — allows custom admin roles created by super_admin
+        // Platform user roles: client, patient, professional, hospital, ambulance, gym-physio
+        // Admin roles: super_admin, admin, moderator, + any custom role
         default: 'client'
     },
     status: {

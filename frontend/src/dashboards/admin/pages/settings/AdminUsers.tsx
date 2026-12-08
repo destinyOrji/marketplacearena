@@ -134,66 +134,61 @@ interface CreateAdminModalProps {
   }) => Promise<void>;
 }
 
+// Preset permission templates per well-known role
+const PRESET_PERMS: Record<string, Record<string, boolean>> = {
+  admin: {
+    dashboard_view: true,
+    users_view: true, users_edit: true, users_delete: false,
+    professionals_view: true, professionals_verify: true,
+    hospitals_view: true, hospitals_verify: true,
+    ambulances_view: true, ambulances_verify: true,
+    gym_view: true, gym_verify: true,
+    blog_view: true, blog_edit: true, blog_delete: false,
+    settings_edit: false,
+  },
+  moderator: {
+    dashboard_view: true,
+    users_view: true, users_edit: false, users_delete: false,
+    professionals_view: true, professionals_verify: false,
+    hospitals_view: true, hospitals_verify: false,
+    ambulances_view: true, ambulances_verify: false,
+    gym_view: true, gym_verify: false,
+    blog_view: true, blog_edit: false, blog_delete: false,
+    settings_edit: false,
+  },
+  viewer: {
+    dashboard_view: true,
+    users_view: true, users_edit: false, users_delete: false,
+    professionals_view: true, professionals_verify: false,
+    hospitals_view: true, hospitals_verify: false,
+    ambulances_view: true, ambulances_verify: false,
+    gym_view: true, gym_verify: false,
+    blog_view: true, blog_edit: false, blog_delete: false,
+    settings_edit: false,
+  },
+  support: {
+    dashboard_view: true,
+    users_view: true, users_edit: true, users_delete: false,
+    professionals_view: true, professionals_verify: false,
+    hospitals_view: true, hospitals_verify: false,
+    ambulances_view: true, ambulances_verify: false,
+    gym_view: true, gym_verify: false,
+    blog_view: false, blog_edit: false, blog_delete: false,
+    settings_edit: false,
+  },
+};
+
+const ROLE_SUGGESTIONS = ['admin', 'moderator', 'viewer', 'support', 'editor', 'analyst', 'finance'];
+
 const CreateAdminModal: React.FC<CreateAdminModalProps> = ({ availablePermissions, onClose, onCreate }) => {
-  const [form, setForm] = useState({
-    firstName: '', lastName: '', email: '', password: '', role: 'admin'
-  });
-  const [customPerms, setCustomPerms] = useState(false);
-  const [perms, setPerms] = useState<Record<string, boolean>>({});
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'admin' });
+  const [customRole, setCustomRole] = useState(false);
+  const [roleInput, setRoleInput] = useState('admin');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [perms, setPerms] = useState<Record<string, boolean>>(PRESET_PERMS.admin);
+  const [showPerms, setShowPerms] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  const DEFAULT_ROLE_PERMS: Record<string, Record<string, boolean>> = {
-    admin: {
-      dashboard_view: true,
-      users_view: true, users_edit: true, users_delete: false,
-      professionals_view: true, professionals_verify: true,
-      hospitals_view: true, hospitals_verify: true,
-      ambulances_view: true, ambulances_verify: true,
-      gym_view: true, gym_verify: true,
-      blog_view: true, blog_edit: true, blog_delete: false,
-      settings_edit: false
-    },
-    moderator: {
-      dashboard_view: true,
-      users_view: true, users_edit: false, users_delete: false,
-      professionals_view: true, professionals_verify: false,
-      hospitals_view: true, hospitals_verify: false,
-      ambulances_view: true, ambulances_verify: false,
-      gym_view: true, gym_verify: false,
-      blog_view: true, blog_edit: false, blog_delete: false,
-      settings_edit: false
-    }
-  };
-
-  const handleRoleChange = (role: string) => {
-    setForm(prev => ({ ...prev, role }));
-    if (!customPerms) {
-      setPerms(DEFAULT_ROLE_PERMS[role] || {});
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!form.firstName || !form.lastName || !form.email || !form.password) {
-      setError('All fields are required');
-      return;
-    }
-    if (form.password.length < 8) {
-      setError('Password must be at least 8 characters');
-      return;
-    }
-    setSaving(true);
-    setError('');
-    try {
-      const permissions = customPerms ? perms : (DEFAULT_ROLE_PERMS[form.role] || {});
-      await onCreate({ ...form, permissions });
-      onClose();
-    } catch (e: any) {
-      setError(e?.response?.data?.message || 'Failed to create admin user');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const groups = availablePermissions.reduce<Record<string, AvailablePermission[]>>((acc, p) => {
     if (!acc[p.group]) acc[p.group] = [];
@@ -201,113 +196,206 @@ const CreateAdminModal: React.FC<CreateAdminModalProps> = ({ availablePermission
     return acc;
   }, {});
 
+  // When role changes, load preset permissions if one exists
+  const applyRole = (role: string) => {
+    const clean = role.toLowerCase().replace(/\s+/g, '_');
+    setRoleInput(clean);
+    setForm(prev => ({ ...prev, role: clean }));
+    if (PRESET_PERMS[clean]) setPerms(PRESET_PERMS[clean]);
+    setShowSuggestions(false);
+  };
+
+  const toggleAllInGroup = (items: AvailablePermission[], on: boolean) => {
+    setPerms(prev => {
+      const next = { ...prev };
+      items.forEach(p => { next[p.key] = on; });
+      return next;
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!form.firstName || !form.lastName || !form.email || !form.password || !roleInput.trim()) {
+      setError('All fields are required');
+      return;
+    }
+    if (form.password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    if (roleInput.trim() === 'super_admin') {
+      setError('Cannot create super_admin accounts from this panel');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onCreate({ ...form, role: roleInput.trim(), permissions: perms });
+      onClose();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || e?.message || 'Failed to create admin user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const grantedCount = Object.values(perms).filter(Boolean).length;
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col">
+
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b">
-          <h2 className="text-lg font-semibold text-gray-900">Create Admin User</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b flex-shrink-0">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Create Admin User</h2>
+            <p className="text-sm text-gray-500 mt-0.5">Super admins can assign any role with custom permissions</p>
+          </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100">
             <FiX className="h-5 w-5 text-gray-500" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto px-6 py-4 flex-1 space-y-4">
+        <div className="overflow-y-auto px-6 py-5 flex-1 space-y-4">
+
+          {/* Name row */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
-              <input
-                type="text"
-                value={form.firstName}
-                onChange={e => setForm(prev => ({ ...prev, firstName: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="First name"
-              />
+              <label className="block text-sm font-semibold text-gray-700 mb-1">First Name *</label>
+              <input type="text" value={form.firstName}
+                onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                placeholder="First name" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Last Name *</label>
+              <input type="text" value={form.lastName}
+                onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                placeholder="Last name" />
+            </div>
+          </div>
+
+          {/* Email */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-1">Email *</label>
+            <input type="email" value={form.email}
+              onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              placeholder="admin@example.com" />
+          </div>
+
+          {/* Password */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-1">Password *</label>
+            <input type="password" value={form.password}
+              onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              placeholder="Min. 8 characters" />
+          </div>
+
+          {/* Role — free text with suggestions */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-1">Role *</label>
+            <div className="relative">
               <input
                 type="text"
-                value={form.lastName}
-                onChange={e => setForm(prev => ({ ...prev, lastName: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Last name"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={e => setForm(prev => ({ ...prev, email: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="admin@example.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={e => setForm(prev => ({ ...prev, password: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Min. 8 characters"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-            <select
-              value={form.role}
-              onChange={e => handleRoleChange(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-            >
-              <option value="admin">Admin — can manage and verify</option>
-              <option value="moderator">Moderator — read-only access</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="flex items-center space-x-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={customPerms}
+                value={roleInput}
                 onChange={e => {
-                  setCustomPerms(e.target.checked);
-                  if (e.target.checked) setPerms(DEFAULT_ROLE_PERMS[form.role] || {});
+                  const v = e.target.value.toLowerCase().replace(/\s+/g, '_');
+                  setRoleInput(v);
+                  setForm(p => ({ ...p, role: v }));
+                  setShowSuggestions(true);
+                  if (PRESET_PERMS[v]) setPerms(PRESET_PERMS[v]);
                 }}
-                className="h-4 w-4 rounded border-gray-300 text-blue-600"
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                placeholder="e.g. admin, moderator, finance_manager…"
               />
-              <span className="text-sm font-medium text-gray-700">Customise permissions</span>
-            </label>
+              {showSuggestions && (
+                <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
+                  <div className="px-3 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide border-b">
+                    Preset roles — click to apply permissions
+                  </div>
+                  {ROLE_SUGGESTIONS.filter(r => r.includes(roleInput.toLowerCase()) || roleInput === '').map(r => (
+                    <button key={r} onMouseDown={() => applyRole(r)}
+                      className="w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 flex items-center justify-between group">
+                      <span className="font-medium text-gray-800 capitalize">{r}</span>
+                      {PRESET_PERMS[r] && (
+                        <span className="text-xs text-gray-400 group-hover:text-blue-500">
+                          {Object.values(PRESET_PERMS[r]).filter(Boolean).length} permissions
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                  {roleInput && !ROLE_SUGGESTIONS.includes(roleInput) && (
+                    <div className="px-4 py-2.5 text-sm text-gray-500 italic border-t">
+                      Custom role: <strong className="text-gray-700">"{roleInput}"</strong> — set permissions below
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-gray-400 mt-1">
+              Type any name for a custom role (e.g. <code className="bg-gray-100 px-1 rounded">finance_manager</code>,{' '}
+              <code className="bg-gray-100 px-1 rounded">content_editor</code>). Cannot be <code className="bg-gray-100 px-1 rounded">super_admin</code>.
+            </p>
           </div>
 
-          {customPerms && availablePermissions.length > 0 && (
-            <div className="border rounded-lg p-4 space-y-4 bg-gray-50">
-              {Object.entries(groups).map(([group, items]) => (
-                <div key={group}>
-                  <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{group}</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                    {items.map(perm => (
-                      <label key={perm.key} className="flex items-center space-x-2 p-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={!!perms[perm.key]}
-                          onChange={e => setPerms(prev => ({ ...prev, [perm.key]: e.target.checked }))}
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600"
-                        />
-                        <span className="text-sm text-gray-700">{perm.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {/* Permissions panel — always visible, toggleable */}
+          <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowPerms(v => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+            >
+              <div className="flex items-center gap-2">
+                <FiLock className="w-4 h-4 text-gray-500" />
+                <span className="text-sm font-semibold text-gray-700">Permissions</span>
+                <span className="text-xs bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
+                  {grantedCount} / {availablePermissions.length} granted
+                </span>
+              </div>
+              <span className="text-xs text-gray-400">{showPerms ? '▲ Hide' : '▼ Edit'}</span>
+            </button>
+
+            {showPerms && (
+              <div className="p-4 space-y-5">
+                {Object.entries(groups).map(([group, items]) => {
+                  const allOn  = items.every(p => !!perms[p.key]);
+                  const anyOn  = items.some(p => !!perms[p.key]);
+                  return (
+                    <div key={group}>
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">{group}</h4>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => toggleAllInGroup(items, true)}
+                            className="text-xs text-blue-600 hover:underline">All</button>
+                          <span className="text-gray-300">|</span>
+                          <button type="button" onClick={() => toggleAllInGroup(items, false)}
+                            className="text-xs text-gray-500 hover:underline">None</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {items.map(perm => (
+                          <label key={perm.key}
+                            className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox"
+                              checked={!!perms[perm.key]}
+                              onChange={e => setPerms(prev => ({ ...prev, [perm.key]: e.target.checked }))}
+                              className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                            />
+                            <span className="text-sm text-gray-700">{perm.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
@@ -315,20 +403,22 @@ const CreateAdminModal: React.FC<CreateAdminModalProps> = ({ availablePermission
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t flex justify-end space-x-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={saving}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-          >
-            {saving ? 'Creating…' : 'Create Admin'}
-          </button>
+        <div className="px-6 py-4 border-t flex items-center justify-between flex-shrink-0 bg-gray-50 rounded-b-2xl">
+          <div className="text-xs text-gray-400">
+            Role: <strong className="text-gray-600">{roleInput || '—'}</strong>
+            {' · '}{grantedCount} permission{grantedCount !== 1 ? 's' : ''} granted
+          </div>
+          <div className="flex gap-3">
+            <button onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+              Cancel
+            </button>
+            <button onClick={handleSubmit} disabled={saving}
+              className="px-5 py-2 text-sm font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
+              {saving && <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />}
+              {saving ? 'Creating…' : 'Create Admin'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

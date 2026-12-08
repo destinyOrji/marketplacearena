@@ -47,33 +47,25 @@ const DEFAULT_PERMISSIONS = {
  */
 exports.getAdminUsers = async (req, res) => {
     try {
-        const users = await User.find({ role: { $in: ['admin', 'super_admin', 'moderator'] } })
-            .select('firstName lastName email role status isActive createdAt lastLogin')
-            .sort({ createdAt: -1 });
-
-        // Enrich with Admin profile data
-        const adminProfiles = await Admin.find({
-            user: { $in: users.map(u => u._id) }
-        });
-
-        const profileMap = {};
-        adminProfiles.forEach(p => { profileMap[p.user.toString()] = p; });
-
-        const data = users.map(u => {
-            const profile = profileMap[u._id.toString()];
-            return {
-                id: u._id,
-                first_name: u.firstName,
-                last_name: u.lastName,
-                email: u.email,
-                role: profile ? profile.role : u.role,
-                permissions: profile ? Object.fromEntries(profile.permissions) : {},
-                is_active: profile ? profile.isActive : (u.status === 'active'),
-                created_at: u.createdAt,
-                last_login: profile ? profile.lastLogin : u.lastLogin
-            };
-        });
-
+        // Fetch ALL admin profiles — covers any custom role set by super_admin
+        const adminProfiles = await Admin.find({}).populate('user', 'firstName lastName email role status isActive createdAt lastLogin');
+        const data = adminProfiles
+            .filter(p => p.user)
+            .map(p => {
+                const u = p.user;
+                return {
+                    id: u._id,
+                    first_name: u.firstName,
+                    last_name: u.lastName,
+                    email: u.email,
+                    role: p.role || u.role,
+                    permissions: Object.fromEntries(p.permissions || new Map()),
+                    is_active: p.isActive,
+                    created_at: u.createdAt,
+                    last_login: p.lastLogin,
+                };
+            })
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         res.json({ statuscode: 0, status: 'success', data });
     } catch (error) {
         console.error('Get admin users error:', error);
@@ -120,7 +112,6 @@ exports.createAdminUser = async (req, res) => {
                 message: 'Role must be admin or moderator (use super_admin role only via scripts)'
             });
         }
-
         const existing = await User.findOne({ email: email.toLowerCase().trim() });
         if (existing) {
             return res.status(409).json({
@@ -214,7 +205,8 @@ exports.updateAdminUser = async (req, res) => {
         // Apply updates
         if (firstName) user.firstName = firstName;
         if (lastName) user.lastName = lastName;
-        if (role && ['admin', 'moderator'].includes(role)) {
+        if (role && role !== 'super_admin') {
+            // super_admin can set any custom role except super_admin
             user.role = role;
             admin.role = role;
         }
