@@ -4,9 +4,10 @@
  *   service payments, subscriptions, emergency bookings, vacancy posting fees
  */
 import React, { useState, useEffect, useCallback } from 'react';
-import { useAdminAuth } from '../../contexts/AdminAuthContext';
+import { authService } from '../../services/authService';
 
 const API = process.env.REACT_APP_API_URL || 'https://healthmarketarena.com/api';
+const getToken = () => authService.getAccessToken() || '';
 
 const fmt = (n: number) =>
   '₦' + (n || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -64,8 +65,6 @@ const BreakdownRow: React.FC<{ label: string; count: number; gross: number; plat
 
 // ── main component ────────────────────────────────────────────────────────────
 const AllPayments: React.FC = () => {
-  const { token } = useAdminAuth();
-
   const [data, setData]           = useState<any>(null);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
@@ -85,7 +84,7 @@ const AllPayments: React.FC = () => {
       if (from) params.set('from', from);
       if (to)   params.set('to',   to);
       const res  = await fetch(`${API}/admin/payments/overview?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getToken()}` },
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.message || 'Failed to load');
@@ -96,7 +95,7 @@ const AllPayments: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [token, from, to]);
+  }, [from, to]);
 
   useEffect(() => { load(); }, [load]);
 
