@@ -14,7 +14,7 @@ const ProfessionalRegisterOTPVerify: React.FC = () => {
     const storedData = localStorage.getItem('professionalRegisterData');
     if (!storedData) { navigate('/register/professional'); return; }
     const data = JSON.parse(storedData);
-    setPhoneNumber(data.email); // use email as identifier
+    setPhoneNumber(data.email); // use email as identifier for professional
   }, [navigate]);
 
   const handleOTPVerified = async () => {

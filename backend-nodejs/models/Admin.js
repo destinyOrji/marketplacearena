@@ -11,8 +11,6 @@ const adminSchema = new mongoose.Schema({
         default: 'admin'
         // No enum — super_admin can create any custom role
     },
-        default: 'admin'
-    },
     permissions: {
         type: Map,
         of: Boolean,

@@ -123,14 +123,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
             ))}
           </div>
 
-          {/* Test mode notice */}
-          {process.env.REACT_APP_PAYSTACK_PUBLIC_KEY?.startsWith('pk_test') && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
-              <strong>🧪 Test Mode:</strong> Use card{' '}
-              <code className="bg-amber-100 px-1 rounded font-mono">4084 0840 8408 4081</code>,
-              any future expiry, CVV <code className="bg-amber-100 px-1 rounded font-mono">408</code>
-            </div>
-          )}
+
 
           {/* Error */}
           {error && (
